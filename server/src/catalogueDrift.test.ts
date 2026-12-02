@@ -13,7 +13,13 @@ const app = (name: string, dataType: string, subForms: CatalogueApp["subForms"] 
 
 const sub = (name: string, dataType: string) => ({ org: "dibk", app: name, dataType });
 /** An app as the testmotor lists it, named `{org}/{app}`. */
-const held = (name: string, mainFormId: string, org = "dibk"): TestmotorApp => ({ appId: `${org}/${name}`, org, appName: name, mainFormId });
+const held = (name: string, mainFormId: string, org = "dibk"): TestmotorApp => ({
+    appId: `${org}/${name}`,
+    org,
+    appName: name,
+    mainFormId,
+    supportsNynorsk: false
+});
 
 /** What the testmotor holds per dibk parent and subform, as `[parent, dataType, count]`. */
 const files = (counts: [string, string, number][], errors: [string, string, string][] = []): SubformFiles => ({

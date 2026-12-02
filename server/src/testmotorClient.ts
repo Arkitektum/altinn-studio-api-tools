@@ -1,5 +1,5 @@
 import { createTestmotorClient } from "@arkitektum/ftpb-testmotor-client";
-import type { TestmotorApp, TestmotorXmlFile } from "@arkitektum/ftpb-testmotor-client";
+import type { TestmotorApp, TestmotorFormXmlOptions, TestmotorXmlFile } from "@arkitektum/ftpb-testmotor-client";
 import { altinnFetch } from "./altinnClient.js";
 import { config } from "./config.js";
 
@@ -50,9 +50,9 @@ export function fetchTestmotorApps(): Promise<TestmotorApp[]> {
     return client.fetchApps();
 }
 
-/** One app's example form files, in the order the testmotor answers them. */
-export function fetchTestmotorFormXml(appId: string): Promise<TestmotorXmlFile[]> {
-    return client.fetchFormXml(appId);
+/** One app's example form files, in the order the testmotor answers them. Bokmål, unless asked for `lang: "nn"`, which answers the Nynorsk ones or none. */
+export function fetchTestmotorFormXml(appId: string, options?: TestmotorFormXmlOptions): Promise<TestmotorXmlFile[]> {
+    return client.fetchFormXml(appId, options);
 }
 
 /** One subform's predefined example files as one app holds them, in the order the testmotor lists them. */

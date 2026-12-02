@@ -9,6 +9,7 @@ import {
     fetchTestmotorSubformXml,
     testmotorAppId,
     testmotorConfigured,
+    type TestmotorApp,
     type TestmotorXmlFile
 } from "./testmotorClient.js";
 
@@ -200,11 +201,20 @@ function describeRemote(file: TestmotorXmlFile): ExampleFile {
     };
 }
 
-/** The data type the testmotor files an app's main form under, or null if it does not hold the app. `appId` is `{org}/{app}`. */
-async function remoteFormDataType(appId: string): Promise<string | null> {
+/** The testmotor's own entry for an app, which says the data type its main form is filed under and whether it has Nynorsk examples, or null if it does not hold the app. `appId` is `{org}/{app}`. */
+async function remoteFormApp(appId: string): Promise<TestmotorApp | null> {
     if (!appId || !testmotorConfigured()) return null;
     const apps = await fetchTestmotorApps();
-    return apps.find((entry) => entry.appId === appId)?.mainFormId ?? null;
+    return apps.find((entry) => entry.appId === appId) ?? null;
+}
+
+/**
+ * An app's Nynorsk main form examples, for an app the testmotor says has them, and none for any other.
+ *
+ * They are offered next to the Bokmål ones, under the names the testmotor gives them (`Standard_nn`), so they cannot be mistaken for each other.
+ */
+async function fetchNynorskFormXml(app: TestmotorApp): Promise<TestmotorXmlFile[]> {
+    return app.supportsNynorsk ? fetchTestmotorFormXml(app.appId, { lang: "nn" }) : [];
 }
 
 /** Whether the testmotor holds an app at all, which decides whether there is anything to ask it for. `appId` is `{org}/{app}`. */
@@ -311,10 +321,20 @@ export async function listExamples(org = "", app = ""): Promise<ExampleCatalogue
     const mainForm = (async (): Promise<ExampleGroup | null> => {
         let dataType: string | null = null;
         try {
-            dataType = await remoteFormDataType(appId);
-            if (!dataType) return null;
-            const files = (await fetchTestmotorFormXml(appId)).map(describeRemote);
-            return files.length > 0 ? { kind: "form", key: dataType, files } : null;
+            const held = await remoteFormApp(appId);
+            if (!held) return null;
+            const key = held.mainFormId;
+            dataType = key;
+            // The Nynorsk ones follow the Bokmål ones. Failing to read them costs only them, and the reason is kept under the data type all the same, for the page to say if it ever has nothing else to show.
+            const [bokmaal, nynorsk] = await Promise.all([
+                fetchTestmotorFormXml(appId),
+                fetchNynorskFormXml(held).catch((error: unknown) => {
+                    mainFormErrors[key] = `The Nynorsk examples could not be read: ${error instanceof Error ? error.message : String(error)}`;
+                    return [];
+                })
+            ]);
+            const files = [...bokmaal, ...nynorsk].map(describeRemote);
+            return files.length > 0 ? { kind: "form", key, files } : null;
         } catch (error) {
             // When the testmotor's own list is what failed, it never said which data type the app's main form is, so the catalogue's is used.
             const key = dataType ?? appCatalogue.find((entry) => entry.org === org && entry.app === app)?.dataType;
@@ -368,9 +388,15 @@ export async function readExample(kind: ExampleKind, group: string, fileName: st
 
     const appId = testmotorAppId(org, app);
     if (kind === "form" && appId && testmotorConfigured()) {
-        let files: TestmotorXmlFile[] | null = null;
+        let file: TestmotorXmlFile | undefined;
+        let held: TestmotorApp | null = null;
         try {
-            files = (await remoteFormDataType(appId)) ? await fetchTestmotorFormXml(appId) : null;
+            held = await remoteFormApp(appId);
+            if (held) {
+                const matches = (entry: TestmotorXmlFile) => `${entry.name}.xml` === fileName;
+                // The Nynorsk files are only asked for when the name is not one of the Bokmål ones, so a Bokmål example does not wait on them, or fail with them.
+                file = (await fetchTestmotorFormXml(appId)).find(matches) ?? (await fetchNynorskFormXml(held)).find(matches);
+            }
         } catch (error) {
             throw new HttpError(
                 502,
@@ -378,8 +404,7 @@ export async function readExample(kind: ExampleKind, group: string, fileName: st
             );
         }
 
-        if (files) {
-            const file = files.find((entry) => `${entry.name}.xml` === fileName);
+        if (held) {
             if (!file) {
                 throw new HttpError(404, `The testmotor has no example "${fileName}" for ${appId}.`);
             }

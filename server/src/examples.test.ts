@@ -6,7 +6,7 @@ import { HttpError } from "./httpError.js";
 import { clearTestmotorCache } from "./testmotorClient.js";
 
 /**
- * The testmotor, answered from a map of path to body. A path with no entry 500s.
+ * The testmotor, answered from a map of path to body. A path with no entry 500s. A path with a query, such as `?lang=nn`, is answered by its own entry when there is one, and by the bare path's otherwise. Recorded paths keep their query.
  *
  * A subform download is answered the way the testmotor answers it: the file named by the `fileName` header, as XML, out of
  * `files` keyed by path and file name, and a 404 for a name it does not hold. Every request is recorded with that header.
@@ -21,17 +21,18 @@ function stubTestmotor(
     const fileNames: (string | null)[] = [];
 
     globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-        const { pathname } = new URL(String(input));
+        const { pathname, search } = new URL(String(input));
         const fileName = new Headers(init?.headers).get("fileName");
-        paths.push(pathname);
+        paths.push(pathname + search);
         fileNames.push(fileName);
         if (fileName !== null) {
             const contents = files[`${pathname}/${fileName}`];
             if (contents === undefined) return new Response("Fant ikke vedlegg", { status: 404, statusText: "Not Found" });
             return new Response(contents, { status: 200, headers: { "content-type": fileContentType } });
         }
-        if (!(pathname in bodies)) return new Response("not found", { status: 500, statusText: "Server Error" });
-        return new Response(JSON.stringify(bodies[pathname]), { status: 200, headers: { "content-type": "application/json" } });
+        const key = pathname + search in bodies ? pathname + search : pathname;
+        if (!(key in bodies)) return new Response("not found", { status: 500, statusText: "Server Error" });
+        return new Response(JSON.stringify(bodies[key]), { status: 200, headers: { "content-type": "application/json" } });
     }) as typeof fetch;
 
     return { paths, fileNames, restore: () => (globalThis.fetch = original) };
@@ -291,6 +292,147 @@ describe("main form examples from the testmotor", () => {
             const { remote } = await listExamples();
             assert.equal(remote, null);
             assert.deepEqual(stub.paths, []);
+        } finally {
+            stub.restore();
+        }
+    });
+});
+
+/** An app the testmotor keeps Nynorsk examples for, as it lists it, next to one it does not. */
+const NYNORSK_APPS = [{ appId: "dat/byggesak-samtykke-v3", mainFormId: "ArbeidstilsynetSamtykkeSoknad", supportsNynorsk: true }, ...AN_APPS];
+const SAMTYKKE_NB = [
+    { name: "Standard", contents: "<samtykke>bokmål</samtykke>" },
+    { name: "ManuellBehandling", contents: "<samtykke>manuell</samtykke>" }
+];
+const SAMTYKKE_NN = [
+    { name: "Standard_nn", contents: "<samtykke>nynorsk</samtykke>" },
+    { name: "ManuellBehandling_nn", contents: "<samtykke>manuell nynorsk</samtykke>" }
+];
+
+describe("Nynorsk main form examples from the testmotor", () => {
+    afterEach(() => clearTestmotorCache());
+
+    it("offers an app's Nynorsk examples after its Bokmål ones, under the names the testmotor gives them", async () => {
+        const stub = stubTestmotor({
+            "/api/altinn-app": NYNORSK_APPS,
+            "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB),
+            "/api/xml/dat/byggesak-samtykke-v3?lang=nn": { lang: "nn", isFallback: false, files: SAMTYKKE_NN }
+        });
+        try {
+            const { groups, remote } = await listExamples("dat", "byggesak-samtykke-v3");
+
+            assert.deepEqual(
+                groups.find((group) => group.key === "ArbeidstilsynetSamtykkeSoknad")?.files.map((file) => file.name),
+                ["Standard.xml", "ManuellBehandling.xml", "Standard_nn.xml", "ManuellBehandling_nn.xml"]
+            );
+            assert.equal(remote?.error, null);
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("does not ask for Nynorsk for an app the testmotor does not say has it", async () => {
+        const stub = stubTestmotor({ "/api/altinn-app": NYNORSK_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
+        try {
+            await listExamples("dibk", "an-v2");
+            await readExample("form", "AN", "nope.xml", "dibk", "an-v2").catch(() => undefined);
+
+            assert.ok(!stub.paths.some((requested) => requested.includes("lang=")), `asked ${stub.paths.join(", ")}`);
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("offers no Nynorsk examples when the testmotor answers Bokmål for them", async () => {
+        // No entry for ?lang=nn, so it is answered the Bokmål files, as the testmotor answers an app whose Nynorsk folder is missing.
+        const stub = stubTestmotor({ "/api/altinn-app": NYNORSK_APPS, "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB) });
+        try {
+            const { groups } = await listExamples("dat", "byggesak-samtykke-v3");
+
+            assert.deepEqual(
+                groups.find((group) => group.key === "ArbeidstilsynetSamtykkeSoknad")?.files.map((file) => file.name),
+                ["Standard.xml", "ManuellBehandling.xml"]
+            );
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("keeps the Bokmål examples when the Nynorsk ones cannot be read, and keeps the reason under the data type", async () => {
+        // Without an entry of its own, ?lang=nn would be answered the bare path's body, so it is given one the client refuses.
+        const stub = stubTestmotor({
+            "/api/altinn-app": NYNORSK_APPS,
+            "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB),
+            "/api/xml/dat/byggesak-samtykke-v3?lang=nn": { lang: "nn" }
+        });
+        try {
+            const { groups, remote } = await listExamples("dat", "byggesak-samtykke-v3");
+
+            assert.deepEqual(
+                groups.find((group) => group.key === "ArbeidstilsynetSamtykkeSoknad")?.files.map((file) => file.name),
+                ["Standard.xml", "ManuellBehandling.xml"]
+            );
+            assert.match(remote?.errors.ArbeidstilsynetSamtykkeSoknad ?? "", /^The Nynorsk examples could not be read: .*lang=nn did not answer/);
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("reads a Nynorsk file back verbatim", async () => {
+        const stub = stubTestmotor({
+            "/api/altinn-app": NYNORSK_APPS,
+            "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB),
+            "/api/xml/dat/byggesak-samtykke-v3?lang=nn": { lang: "nn", isFallback: false, files: SAMTYKKE_NN }
+        });
+        try {
+            const loaded = await readExample("form", "ArbeidstilsynetSamtykkeSoknad", "Standard_nn.xml", "dat", "byggesak-samtykke-v3");
+
+            assert.equal(loaded.content, "<samtykke>nynorsk</samtykke>");
+            assert.equal(loaded.name, "Standard_nn.xml");
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("reads a Bokmål file without asking for the Nynorsk ones, so it does not fail with them", async () => {
+        const stub = stubTestmotor({ "/api/altinn-app": NYNORSK_APPS, "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB) });
+        try {
+            const loaded = await readExample("form", "ArbeidstilsynetSamtykkeSoknad", "Standard.xml", "dat", "byggesak-samtykke-v3");
+
+            assert.equal(loaded.content, "<samtykke>bokmål</samtykke>");
+            assert.ok(!stub.paths.some((requested) => requested.includes("lang=")), `asked ${stub.paths.join(", ")}`);
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("502s for a Nynorsk file when the Nynorsk ones cannot be read", async () => {
+        const stub = stubTestmotor({
+            "/api/altinn-app": NYNORSK_APPS,
+            "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB),
+            "/api/xml/dat/byggesak-samtykke-v3?lang=nn": { lang: "nn" }
+        });
+        try {
+            await assert.rejects(
+                () => readExample("form", "ArbeidstilsynetSamtykkeSoknad", "Standard_nn.xml", "dat", "byggesak-samtykke-v3"),
+                (error: unknown) => error instanceof HttpError && error.status === 502
+            );
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("404s for a name in neither language", async () => {
+        const stub = stubTestmotor({
+            "/api/altinn-app": NYNORSK_APPS,
+            "/api/xml/dat/byggesak-samtykke-v3": xmlAnswer(SAMTYKKE_NB),
+            "/api/xml/dat/byggesak-samtykke-v3?lang=nn": { lang: "nn", isFallback: false, files: SAMTYKKE_NN }
+        });
+        try {
+            await assert.rejects(
+                () => readExample("form", "ArbeidstilsynetSamtykkeSoknad", "Standard_en.xml", "dat", "byggesak-samtykke-v3"),
+                (error: unknown) => error instanceof HttpError && error.status === 404
+            );
         } finally {
             stub.restore();
         }

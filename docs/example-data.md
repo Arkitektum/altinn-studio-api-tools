@@ -33,7 +33,7 @@ GET {TESTMOTOR_URL}/api/attachment/{org}/{app}/{dataType}       one predefined f
 
 Answers are cached for five minutes, which is also how long the testmotor caches its own reads of the share.
 
-The picker is keyed on the org and the app and not only on the data type, because the testmotor is keyed by app id, `{org}/{app}` as in Altinn: `fa-v3` and `fa-v5` are both filed under the data type `FA` and hold different data, and `dibk/et-v4` and `hb/et-v4` are different apps. The examples are the Bokmål ones: the testmotor can serve Nynorsk examples for some apps, but the tool does not ask for them. An app the testmotor has no data for contributes no main form examples, and they come off disk instead, which covers `hoeringettersynuttalelse-v2`. `yarn workspace server run catalogue` lists the apps that have neither, see [below](#which-apps-have-example-data-at-all).
+The picker is keyed on the org and the app and not only on the data type, because the testmotor is keyed by app id, `{org}/{app}` as in Altinn: `fa-v3` and `fa-v5` are both filed under the data type `FA` and hold different data, and `dibk/et-v4` and `hb/et-v4` are different apps. For an app the testmotor keeps Nynorsk examples for (only `dat/byggesak-samtykke-v3` today), those are offered after the Bokmål ones, under the names the testmotor gives them (`Standard_nn`). If they cannot be read, the Bokmål ones are still offered. Subform examples are Bokmål only. An app the testmotor has no data for contributes no main form examples, and they come off disk instead, which covers `hoeringettersynuttalelse-v2`. `yarn workspace server run catalogue` lists the apps that have neither, see [below](#which-apps-have-example-data-at-all).
 
 ## Subforms from the testmotor
 
