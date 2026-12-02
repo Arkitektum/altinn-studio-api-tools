@@ -42,17 +42,22 @@ function attachmentType(id: string, fileNames: string[]) {
     return { id, predefined: fileNames.map((fileName) => ({ fileName })) };
 }
 
-/** The first catalogue app declaring a subform, which is whose files an app not declaring it is offered. */
+/** The first catalogue app declaring a subform, as `{org}/{app}`, which is whose files an app not declaring it is offered. */
 function firstDeclaring(dataType: string): string {
     const entry = appCatalogue.find((candidate) => candidate.subForms.some((subForm) => subForm.dataType === dataType));
     assert.ok(entry, `expected the catalogue to declare ${dataType}`);
-    return entry.app;
+    return `${entry.org}/${entry.app}`;
+}
+
+/** What the testmotor answers for /api/xml/{org}/{app}: the files wrapped with the language they are in. */
+function xmlAnswer(files: unknown[]) {
+    return { lang: "nb", isFallback: false, files };
 }
 
 /** What the testmotor answers for an-v2: stems with the ordering prefix and extension already off. */
 const AN_APPS = [
-    { appId: "an-v2", name: "Erklæring om ansvarsrett", mainFormId: "AN" },
-    { appId: "fa-v5", name: "Søknad om ferdigattest", mainFormId: "FA" }
+    { appId: "dibk/an-v2", name: "Erklæring om ansvarsrett", mainFormId: "AN" },
+    { appId: "dibk/fa-v5", name: "Søknad om ferdigattest", mainFormId: "FA" }
 ];
 const AN_XML = [
     { name: "maksimum_ansvarserklaering_direkte_V2", contents: '<?xml version="1.0" encoding="utf-8"?>\n<ansvarsrett>æøå</ansvarsrett>' },
@@ -63,11 +68,11 @@ describe("main form examples from the testmotor", () => {
     afterEach(() => clearTestmotorCache());
 
     it("offers an app's main form under the data type the testmotor files it by", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/an-v2": AN_XML });
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
         try {
-            const { groups, remote } = await listExamples("an-v2");
+            const { groups, remote } = await listExamples("dibk", "an-v2");
 
-            assert.deepEqual(remote, { url: "https://app-ftpb-testmotor.azurewebsites.net", app: "an-v2", error: null, errors: {} });
+            assert.deepEqual(remote, { url: "https://testmotor.ft-test.dibk.no", app: "dibk/an-v2", error: null, errors: {} });
 
             const an = groups.find((group) => group.key === "AN");
             assert.ok(an, "expected an AN group");
@@ -91,10 +96,10 @@ describe("main form examples from the testmotor", () => {
         // proves that envelope still reaches the caller as a readable error rather than an empty list.
         const stub = stubTestmotor({ "/api/altinn-app": AN_APPS });
         try {
-            const { groups, remote } = await listExamples("an-v2");
+            const { groups, remote } = await listExamples("dibk", "an-v2");
 
-            assert.equal(remote?.app, "an-v2");
-            assert.match(remote?.error ?? "", /\/api\/xml\/an-v2 answered 500 Server Error/);
+            assert.equal(remote?.app, "dibk/an-v2");
+            assert.match(remote?.error ?? "", /\/api\/xml\/dibk\/an-v2 answered 500 Server Error/);
             // The disk examples are unaffected by the testmotor being unhappy.
             assert.ok(groups.length > 0, "expected the disk groups to survive");
         } finally {
@@ -106,9 +111,9 @@ describe("main form examples from the testmotor", () => {
         // The stems arrive with their ordering prefix stripped, so sorting them here would put
         // Minimum before Maksimum by accident. The share's own order is the one the app shows.
         const reversed = [...AN_XML].reverse();
-        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/an-v2": reversed });
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(reversed) });
         try {
-            const { groups } = await listExamples("an-v2");
+            const { groups } = await listExamples("dibk", "an-v2");
             assert.deepEqual(
                 groups.find((group) => group.key === "AN")?.files.map((file) => file.label),
                 reversed.map((file) => file.name)
@@ -119,9 +124,9 @@ describe("main form examples from the testmotor", () => {
     });
 
     it("reads a file back verbatim, contents and all", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/an-v2": AN_XML });
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
         try {
-            const loaded = await readExample("form", "AN", "maksimum_ansvarserklaering_direkte_V2.xml", "an-v2");
+            const loaded = await readExample("form", "AN", "maksimum_ansvarserklaering_direkte_V2.xml", "dibk", "an-v2");
 
             assert.equal(loaded.content, AN_XML[0]!.contents);
             assert.match(loaded.content, /^<\?xml version="1\.0"/);
@@ -136,10 +141,10 @@ describe("main form examples from the testmotor", () => {
     });
 
     it("404s for a file the testmotor does not have, rather than looking on disk", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/an-v2": AN_XML });
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
         try {
             await assert.rejects(
-                () => readExample("form", "AN", "nope.xml", "an-v2"),
+                () => readExample("form", "AN", "nope.xml", "dibk", "an-v2"),
                 (error: unknown) => error instanceof HttpError && error.status === 404
             );
         } finally {
@@ -150,7 +155,7 @@ describe("main form examples from the testmotor", () => {
     it("reports a testmotor it cannot reach instead of throwing the whole listing away", async () => {
         const stub = stubTestmotor({});
         try {
-            const { groups, remote } = await listExamples("an-v2");
+            const { groups, remote } = await listExamples("dibk", "an-v2");
 
             assert.ok(remote?.error, "expected the failure to be reported");
             assert.match(remote.error, /500/);
@@ -179,7 +184,7 @@ describe("main form examples from the testmotor", () => {
         const stub = stubTestmotor({});
         try {
             await assert.rejects(
-                () => readExample("form", "AN", "maksimum_ansvarserklaering_direkte_V2.xml", "an-v2"),
+                () => readExample("form", "AN", "maksimum_ansvarserklaering_direkte_V2.xml", "dibk", "an-v2"),
                 (error: unknown) => error instanceof HttpError && error.status === 502
             );
         } finally {
@@ -191,13 +196,13 @@ describe("main form examples from the testmotor", () => {
         const stub = stubTestmotor({ "/api/altinn-app": AN_APPS });
         try {
             // hoeringettersynuttalelse-v2 is one of the apps the testmotor has no data for.
-            const { groups, remote } = await listExamples("hoeringettersynuttalelse-v2");
+            const { groups, remote } = await listExamples("dibk", "hoeringettersynuttalelse-v2");
 
             assert.equal(remote?.error, null);
             const uttalelse = groups.find((group) => group.key === "HoeringOgOffentligEttersynUttalelse");
             assert.ok(uttalelse, "expected the disk group to still be offered");
 
-            const loaded = await readExample("form", "HoeringOgOffentligEttersynUttalelse", "uttalelse.xml", "hoeringettersynuttalelse-v2");
+            const loaded = await readExample("form", "HoeringOgOffentligEttersynUttalelse", "uttalelse.xml", "dibk", "hoeringettersynuttalelse-v2");
             assert.match(loaded.content, /^<HoeringOgOffentligEttersynUttalelse[\s>]/);
             // Only the app list was asked for. There is no point asking for files it has none of.
             assert.deepEqual(new Set(stub.paths), new Set(["/api/altinn-app"]));
@@ -207,19 +212,78 @@ describe("main form examples from the testmotor", () => {
     });
 
     it("asks once and reuses the answer, however many elements want an example", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/an-v2": AN_XML });
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
         try {
             await Promise.all([
-                listExamples("an-v2"),
-                listExamples("an-v2"),
-                readExample("form", "AN", "minimum_ansvarserklaering_direkte_V2.xml", "an-v2")
+                listExamples("dibk", "an-v2"),
+                listExamples("dibk", "an-v2"),
+                readExample("form", "AN", "minimum_ansvarserklaering_direkte_V2.xml", "dibk", "an-v2")
             ]);
 
-            assert.deepEqual(stub.paths.sort(), ["/api/altinn-app", "/api/xml/an-v2"]);
+            assert.deepEqual(stub.paths.sort(), ["/api/altinn-app", "/api/xml/dibk/an-v2"]);
         } finally {
             stub.restore();
         }
     });
+
+    it("asks for the app under the org it was given, and takes nothing from another org's app of the same name", async () => {
+        // The testmotor holds hb/et-v4 as well as dibk/et-v4, and the app name alone does not tell them apart.
+        const HB_XML = [{ name: "Husbanken", contents: "<ansvarsrett>hb</ansvarsrett>" }];
+        const stub = stubTestmotor({
+            "/api/altinn-app": [...AN_APPS, { appId: "hb/an-v2", mainFormId: "AN" }],
+            "/api/xml/dibk/an-v2": xmlAnswer(AN_XML),
+            "/api/xml/hb/an-v2": xmlAnswer(HB_XML)
+        });
+        try {
+            const { groups, remote } = await listExamples("hb", "an-v2");
+
+            assert.equal(remote?.app, "hb/an-v2");
+            assert.deepEqual(
+                groups.find((group) => group.key === "AN")?.files.map((file) => file.label),
+                ["Husbanken"]
+            );
+            const loaded = await readExample("form", "AN", "Husbanken.xml", "hb", "an-v2");
+            assert.equal(loaded.content, "<ansvarsrett>hb</ansvarsrett>");
+            assert.equal(stub.paths.includes("/api/xml/dibk/an-v2"), false);
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("offers no testmotor examples for an org it does not hold the app under", async () => {
+        const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
+        try {
+            const { groups, remote } = await listExamples("hb", "an-v2");
+
+            assert.equal(remote?.error, null);
+            assert.equal(
+                groups.find((group) => group.key === "AN"),
+                undefined
+            );
+            assert.equal(
+                stub.paths.some((path) => path.startsWith("/api/xml/")),
+                false
+            );
+        } finally {
+            stub.restore();
+        }
+    });
+
+    for (const [org, app] of [
+        ["", "an-v2"],
+        ["dibk", ""]
+    ] as [string, string][]) {
+        it(`does not reach for the testmotor with only half an app id (org "${org}", app "${app}")`, async () => {
+            const stub = stubTestmotor({ "/api/altinn-app": AN_APPS, "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
+            try {
+                const { remote } = await listExamples(org, app);
+                assert.equal(remote, null);
+                assert.deepEqual(stub.paths, []);
+            } finally {
+                stub.restore();
+            }
+        });
+    }
 
     it("does not reach for the testmotor when no app is selected", async () => {
         const stub = stubTestmotor({});
@@ -237,10 +301,10 @@ describe("subform examples from the testmotor", () => {
     afterEach(() => clearTestmotorCache());
 
     const APPS = [
-        { appId: "disp-v1", mainFormId: "DS" },
-        { appId: "fts-v1", mainFormId: "FTS" },
-        { appId: "an-v2", mainFormId: "AN" },
-        { appId: "es-v2", mainFormId: "ES" }
+        { appId: "dibk/disp-v1", mainFormId: "DS" },
+        { appId: "dibk/fts-v1", mainFormId: "FTS" },
+        { appId: "dibk/an-v2", mainFormId: "AN" },
+        { appId: "dibk/es-v2", mainFormId: "ES" }
     ];
     const DISP_XML = '<?xml version="1.0" encoding="utf-8"?>\n<dispensasjonssoeknad>disp-v1 æøå</dispensasjonssoeknad>';
     const FTS_XML = '<?xml version="1.0" encoding="utf-8"?>\n<dispensasjonssoeknad>fts-v1</dispensasjonssoeknad>';
@@ -249,15 +313,15 @@ describe("subform examples from the testmotor", () => {
         const stub = stubTestmotor(
             {
                 "/api/altinn-app": APPS,
-                "/api/attachment/fts-v1": [
+                "/api/attachment/dibk/fts-v1": [
                     attachmentType("Annet", ["Annet.pdf"]),
                     attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])
                 ]
             },
-            { "/api/attachment/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML }
+            { "/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML }
         );
         try {
-            const { groups } = await listExamples("fts-v1");
+            const { groups } = await listExamples("dibk", "fts-v1");
 
             const dispensasjon = groups.find((group) => group.key === "DispensasjonssoeknadDataV1");
             assert.deepEqual(dispensasjon, {
@@ -278,7 +342,38 @@ describe("subform examples from the testmotor", () => {
             // through another app, which is the next test's concern.
             assert.deepEqual(
                 stub.paths.filter((path) => path.endsWith("/DispensasjonssoeknadDataV1")),
-                ["/api/attachment/fts-v1/DispensasjonssoeknadDataV1"]
+                ["/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1"]
+            );
+        } finally {
+            stub.restore();
+        }
+    });
+
+    it("does not take another org's app of the same name for the catalogue app declaring a subform", async () => {
+        // The catalogue's fts-v1 is dibk's. hb/fts-v1 declares nothing as far as the catalogue knows, so it gets the files
+        // of the first catalogue app declaring the subform, and its own are not asked for.
+        const source = firstDeclaring("DispensasjonssoeknadDataV1");
+        const stub = stubTestmotor(
+            {
+                "/api/altinn-app": [...APPS, { appId: "hb/fts-v1", mainFormId: "FTS" }, { appId: source, mainFormId: "X" }],
+                "/api/attachment/hb/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["Husbanken.xml"])],
+                [`/api/attachment/${source}`]: [attachmentType("DispensasjonssoeknadDataV1", ["Dispensasjonssoeknad1.xml"])]
+            },
+            {
+                "/api/attachment/hb/fts-v1/DispensasjonssoeknadDataV1/Husbanken.xml": "<hb/>",
+                [`/api/attachment/${source}/DispensasjonssoeknadDataV1/Dispensasjonssoeknad1.xml`]: DISP_XML
+            }
+        );
+        try {
+            const { groups } = await listExamples("hb", "fts-v1");
+
+            assert.deepEqual(
+                groups.find((group) => group.key === "DispensasjonssoeknadDataV1")?.files.map((file) => file.name),
+                ["Dispensasjonssoeknad1.xml"]
+            );
+            assert.equal(
+                stub.paths.some((path) => path.startsWith("/api/attachment/hb/")),
+                false
             );
         } finally {
             stub.restore();
@@ -296,14 +391,14 @@ describe("subform examples from the testmotor", () => {
             { [`/api/attachment/${source}/DispensasjonssoeknadDataV1/Dispensasjonssoeknad1.xml`]: DISP_XML }
         );
         try {
-            const { groups } = await listExamples("an-v2");
+            const { groups } = await listExamples("dibk", "an-v2");
 
             assert.deepEqual(
                 groups.find((group) => group.key === "DispensasjonssoeknadDataV1")?.files.map((file) => file.name),
                 ["Dispensasjonssoeknad1.xml"]
             );
 
-            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "Dispensasjonssoeknad1.xml", "an-v2");
+            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "Dispensasjonssoeknad1.xml", "dibk", "an-v2");
             assert.equal(loaded.content, DISP_XML);
         } finally {
             stub.restore();
@@ -312,11 +407,14 @@ describe("subform examples from the testmotor", () => {
 
     it("reads a subform file back verbatim, through the app it was offered from", async () => {
         const stub = stubTestmotor(
-            { "/api/altinn-app": APPS, "/api/attachment/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])] },
-            { "/api/attachment/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML }
+            {
+                "/api/altinn-app": APPS,
+                "/api/attachment/dibk/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])]
+            },
+            { "/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML }
         );
         try {
-            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "fts-v1");
+            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "dibk", "fts-v1");
 
             assert.deepEqual(loaded, {
                 name: "DispensasjonssoeknadV1.xml",
@@ -333,11 +431,11 @@ describe("subform examples from the testmotor", () => {
     it("hands a long subform over whole, rather than cut off where altinnFetch cuts a logged body", async () => {
         const long = `<?xml version="1.0" encoding="utf-8"?>\n<dispensasjonssoeknad>${"x".repeat(250_000)}</dispensasjonssoeknad>`;
         const stub = stubTestmotor(
-            { "/api/altinn-app": APPS, "/api/attachment/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["Lang.xml"])] },
-            { "/api/attachment/fts-v1/DispensasjonssoeknadDataV1/Lang.xml": long }
+            { "/api/altinn-app": APPS, "/api/attachment/dibk/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["Lang.xml"])] },
+            { "/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1/Lang.xml": long }
         );
         try {
-            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "Lang.xml", "fts-v1");
+            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "Lang.xml", "dibk", "fts-v1");
 
             assert.equal(loaded.content.length, long.length);
             assert.ok(loaded.content.endsWith("</dispensasjonssoeknad>"));
@@ -349,12 +447,15 @@ describe("subform examples from the testmotor", () => {
     it("reads a subform file whatever content type the testmotor labels it with", async () => {
         // altinnFetch only turns a body it thinks is text into text, so the file is read from its bytes instead.
         const stub = stubTestmotor(
-            { "/api/altinn-app": APPS, "/api/attachment/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])] },
-            { "/api/attachment/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML },
+            {
+                "/api/altinn-app": APPS,
+                "/api/attachment/dibk/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])]
+            },
+            { "/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": FTS_XML },
             "application/octet-stream"
         );
         try {
-            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "fts-v1");
+            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "dibk", "fts-v1");
             assert.equal(loaded.content, FTS_XML);
         } finally {
             stub.restore();
@@ -363,11 +464,14 @@ describe("subform examples from the testmotor", () => {
 
     it("drops a byte order mark in front of a subform file, as the package's own transport does", async () => {
         const stub = stubTestmotor(
-            { "/api/altinn-app": APPS, "/api/attachment/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])] },
-            { "/api/attachment/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": `\uFEFF${FTS_XML}` }
+            {
+                "/api/altinn-app": APPS,
+                "/api/attachment/dibk/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", ["DispensasjonssoeknadV1.xml"])]
+            },
+            { "/api/attachment/dibk/fts-v1/DispensasjonssoeknadDataV1/DispensasjonssoeknadV1.xml": `\uFEFF${FTS_XML}` }
         );
         try {
-            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "fts-v1");
+            const loaded = await readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "dibk", "fts-v1");
             assert.equal(loaded.content, FTS_XML);
         } finally {
             stub.restore();
@@ -375,10 +479,10 @@ describe("subform examples from the testmotor", () => {
     });
 
     it("404s for a subform file whose source app the testmotor does not hold, without asking it", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": [{ appId: "an-v2", mainFormId: "AN" }] });
+        const stub = stubTestmotor({ "/api/altinn-app": [{ appId: "dibk/an-v2", mainFormId: "AN" }] });
         try {
             await assert.rejects(
-                () => readExample("subform", "DispensasjonssoeknadDataV1", "Dispensasjonssoeknad1.xml", "an-v2"),
+                () => readExample("subform", "DispensasjonssoeknadDataV1", "Dispensasjonssoeknad1.xml", "dibk", "an-v2"),
                 (error: unknown) => error instanceof HttpError && error.status === 404
             );
             assert.equal(
@@ -395,7 +499,7 @@ describe("subform examples from the testmotor", () => {
         const stub = stubTestmotor({ "/api/altinn-app": APPS });
         try {
             await assert.rejects(
-                () => readExample("subform", "UkjentSkjemaDataV1", "Ukjent.xml", "an-v2"),
+                () => readExample("subform", "UkjentSkjemaDataV1", "Ukjent.xml", "dibk", "an-v2"),
                 (error: unknown) => error instanceof HttpError && error.status === 404 && /come from the testmotor/.test(error.message)
             );
         } finally {
@@ -404,10 +508,10 @@ describe("subform examples from the testmotor", () => {
     });
 
     it("404s for a subform file the testmotor does not list", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": APPS, "/api/attachment/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", [])] });
+        const stub = stubTestmotor({ "/api/altinn-app": APPS, "/api/attachment/dibk/fts-v1": [attachmentType("DispensasjonssoeknadDataV1", [])] });
         try {
             await assert.rejects(
-                () => readExample("subform", "DispensasjonssoeknadDataV1", "nope.xml", "fts-v1"),
+                () => readExample("subform", "DispensasjonssoeknadDataV1", "nope.xml", "dibk", "fts-v1"),
                 (error: unknown) => error instanceof HttpError && error.status === 404
             );
         } finally {
@@ -419,7 +523,7 @@ describe("subform examples from the testmotor", () => {
         const stub = stubTestmotor({});
         try {
             await assert.rejects(
-                () => readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "fts-v1"),
+                () => readExample("subform", "DispensasjonssoeknadDataV1", "DispensasjonssoeknadV1.xml", "dibk", "fts-v1"),
                 (error: unknown) => error instanceof HttpError && error.status === 502
             );
         } finally {
@@ -432,15 +536,15 @@ describe("subform examples from the testmotor", () => {
         const stub = stubTestmotor(
             {
                 "/api/altinn-app": [...APPS, { appId: gjennomfoeringsplanSource, mainFormId: "Y" }],
-                "/api/attachment/fts-v1": [
+                "/api/attachment/dibk/fts-v1": [
                     attachmentType("DispensasjonssoeknadDataV1", ["Mangler.xml"]),
                     attachmentType("GjennomfoeringsplanDataV7", ["GjennomfoeringsplanDataV7.xml"])
                 ]
             },
-            { "/api/attachment/fts-v1/GjennomfoeringsplanDataV7/GjennomfoeringsplanDataV7.xml": "<plan/>" }
+            { "/api/attachment/dibk/fts-v1/GjennomfoeringsplanDataV7/GjennomfoeringsplanDataV7.xml": "<plan/>" }
         );
         try {
-            const { groups, remote } = await listExamples("fts-v1");
+            const { groups, remote } = await listExamples("dibk", "fts-v1");
 
             assert.equal(
                 groups.some((group) => group.key === "DispensasjonssoeknadDataV1"),
@@ -457,9 +561,9 @@ describe("subform examples from the testmotor", () => {
     });
 
     it("asks nothing about a subform whose source app the testmotor does not hold", async () => {
-        const stub = stubTestmotor({ "/api/altinn-app": [{ appId: "an-v2", mainFormId: "AN" }], "/api/xml/an-v2": AN_XML });
+        const stub = stubTestmotor({ "/api/altinn-app": [{ appId: "dibk/an-v2", mainFormId: "AN" }], "/api/xml/dibk/an-v2": xmlAnswer(AN_XML) });
         try {
-            const { groups, remote } = await listExamples("an-v2");
+            const { groups, remote } = await listExamples("dibk", "an-v2");
 
             assert.equal(remote?.error, null);
             assert.equal(

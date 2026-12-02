@@ -80,7 +80,7 @@ function SourceFailure({ dataType, url, reason }: { dataType: string; url: strin
 export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad }: ExamplePickerProps) {
     // Read rather than passed in: the main form examples belong to an app, and the session is
     // already where every panel reads which app that is.
-    const { app, exampleSource } = useSession();
+    const { org, app, exampleSource } = useSession();
     const [selected, setSelected] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -99,6 +99,7 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
                     kind: option.kind,
                     group: option.group,
                     name: option.name,
+                    org,
                     app
                 });
                 setSelected(name);
@@ -109,7 +110,7 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
                 setBusy(false);
             }
         },
-        [options, onLoad, app]
+        [options, onLoad, org, app]
     );
 
     useEffect(() => {

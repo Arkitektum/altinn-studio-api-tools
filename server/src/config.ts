@@ -79,7 +79,7 @@ export const config = {
      * the feature off, which leaves only the examples still on disk: the uttalelse form and the
      * attachment dummies.
      */
-    testmotorUrl: (process.env.TESTMOTOR_URL ?? "https://app-ftpb-testmotor.azurewebsites.net").replace(/\/+$/, ""),
+    testmotorUrl: (process.env.TESTMOTOR_URL ?? "https://testmotor.ft-test.dibk.no").replace(/\/+$/, ""),
 
     /**
      * Example data that stays on disk, laid out as {dir}/forms/{dataType}/*.xml and

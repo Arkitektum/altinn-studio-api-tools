@@ -11,7 +11,7 @@ import { appCatalogue } from "./appCatalogue.js";
 import { compareCatalogue, subformKey, type SubformFiles } from "./catalogueDrift.js";
 import { config } from "./config.js";
 import { listExamples } from "./examples.js";
-import { fetchTestmotorApps, fetchTestmotorSubformXml, testmotorConfigured, type TestmotorApp } from "./testmotorClient.js";
+import { fetchTestmotorApps, fetchTestmotorSubformXml, testmotorAppId, testmotorConfigured, type TestmotorApp } from "./testmotorClient.js";
 
 /**
  * Asks the testmotor how many files it holds for each subform under each parent it holds.
@@ -24,8 +24,8 @@ async function countSubformFiles(testmotor: TestmotorApp[]): Promise<SubformFile
     const counts = new Map<string, number>();
     const errors = new Map<string, string>();
     const pairs = appCatalogue
-        .filter((entry) => held.has(entry.app))
-        .flatMap((entry) => entry.subForms.map((subform) => [entry.app, subform.dataType] as const));
+        .filter((entry) => held.has(testmotorAppId(entry.org, entry.app)))
+        .flatMap((entry) => entry.subForms.map((subform) => [testmotorAppId(entry.org, entry.app), subform.dataType] as const));
     await Promise.all(
         pairs.map(async ([parent, dataType]) => {
             try {

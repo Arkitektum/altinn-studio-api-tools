@@ -25,15 +25,15 @@ The testmotor at `TESTMOTOR_URL` serves the examples the DIBK test team maintain
 Four of its endpoints are used, all open and none carrying a token:
 
 ```
-GET {TESTMOTOR_URL}/api/altinn-app                      the apps it holds data for, and each one's main form data type
-GET {TESTMOTOR_URL}/api/xml/{appId}                     that app's example files, contents and all
-GET {TESTMOTOR_URL}/api/attachment/{appId}              that app's attachment types, each with its predefined files
-GET {TESTMOTOR_URL}/api/attachment/{appId}/{dataType}   one predefined file, named by a fileName header
+GET {TESTMOTOR_URL}/api/altinn-app                              the apps it holds data for, and each one's main form data type
+GET {TESTMOTOR_URL}/api/xml/{org}/{app}                         that app's example files, contents and all
+GET {TESTMOTOR_URL}/api/attachment/{org}/{app}                  that app's attachment types, each with its predefined files
+GET {TESTMOTOR_URL}/api/attachment/{org}/{app}/{dataType}       one predefined file, named by a fileName header
 ```
 
 Answers are cached for five minutes, which is also how long the testmotor caches its own reads of the share.
 
-The picker is keyed on the app and not only on the data type, because the testmotor is keyed by app id: `fa-v3` and `fa-v5` are both filed under the data type `FA` and hold different data. An app the testmotor has no data for contributes no main form examples, and they come off disk instead, which covers `hoeringettersynuttalelse-v2`. `yarn workspace server run catalogue` lists the apps that have neither, see [below](#which-apps-have-example-data-at-all).
+The picker is keyed on the org and the app and not only on the data type, because the testmotor is keyed by app id, `{org}/{app}` as in Altinn: `fa-v3` and `fa-v5` are both filed under the data type `FA` and hold different data, and `dibk/et-v4` and `hb/et-v4` are different apps. The examples are the Bokmål ones: the testmotor can serve Nynorsk examples for some apps, but the tool does not ask for them. An app the testmotor has no data for contributes no main form examples, and they come off disk instead, which covers `hoeringettersynuttalelse-v2`. `yarn workspace server run catalogue` lists the apps that have neither, see [below](#which-apps-have-example-data-at-all).
 
 ## Subforms from the testmotor
 

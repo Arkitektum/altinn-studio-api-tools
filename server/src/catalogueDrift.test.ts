@@ -12,12 +12,13 @@ const app = (name: string, dataType: string, subForms: CatalogueApp["subForms"] 
 });
 
 const sub = (name: string, dataType: string) => ({ org: "dibk", app: name, dataType });
-const held = (appId: string, mainFormId: string): TestmotorApp => ({ appId, mainFormId });
+/** An app as the testmotor lists it, named `{org}/{app}`. */
+const held = (name: string, mainFormId: string, org = "dibk"): TestmotorApp => ({ appId: `${org}/${name}`, org, appName: name, mainFormId });
 
-/** What the testmotor holds per parent and subform, as `[parent, dataType, count]`. */
+/** What the testmotor holds per dibk parent and subform, as `[parent, dataType, count]`. */
 const files = (counts: [string, string, number][], errors: [string, string, string][] = []): SubformFiles => ({
-    counts: new Map(counts.map(([parent, dataType, count]) => [subformKey(parent, dataType), count])),
-    errors: new Map(errors.map(([parent, dataType, error]) => [subformKey(parent, dataType), error]))
+    counts: new Map(counts.map(([parent, dataType, count]) => [subformKey(`dibk/${parent}`, dataType), count])),
+    errors: new Map(errors.map(([parent, dataType, error]) => [subformKey(`dibk/${parent}`, dataType), error]))
 });
 
 describe("compareCatalogue", () => {
@@ -37,7 +38,27 @@ describe("compareCatalogue", () => {
             []
         );
 
-        assert.deepEqual(drift.unlisted, [{ appId: "varselplanoppstart-v4", dataType: "Planvarsel" }]);
+        assert.deepEqual(drift.unlisted, [{ appId: "dibk/varselplanoppstart-v4", dataType: "Planvarsel" }]);
+    });
+
+    /* The testmotor holds hb/et-v4 as well as dibk/et-v4, and the app name alone does not tell them apart. */
+    it("takes another org's app of the same name for neither the catalogue app nor its subforms", () => {
+        const drift = compareCatalogue(
+            [app("et-v4", "ET", [sub("gjennomfoeringsplan-v7", "GjennomfoeringsplanDataV7")])],
+            [held("et-v4", "Husbanken", "hb")],
+            [],
+            {
+                counts: new Map([[subformKey("hb/et-v4", "GjennomfoeringsplanDataV7"), 1]]),
+                errors: new Map()
+            }
+        );
+
+        assert.deepEqual(drift.unlisted, [{ appId: "hb/et-v4", dataType: "Husbanken" }]);
+        assert.deepEqual(drift.disagreements, []);
+        assert.deepEqual(
+            drift.coverage.map((entry) => entry.source),
+            ["none", "none"]
+        );
     });
 
     /*
@@ -162,7 +183,7 @@ describe("compareCatalogue", () => {
         );
         assert.deepEqual(
             drift.unlisted.map((entry) => entry.appId),
-            ["bb", "yy"]
+            ["dibk/bb", "dibk/yy"]
         );
     });
 

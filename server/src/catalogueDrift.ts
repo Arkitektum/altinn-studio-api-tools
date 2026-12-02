@@ -1,5 +1,5 @@
 import type { CatalogueApp } from "./appCatalogue.js";
-import type { TestmotorApp } from "./testmotorClient.js";
+import { testmotorAppId, type TestmotorApp } from "./testmotorClient.js";
 
 /**
  * Comparing the app catalogue against the testmotor, which is the other list of the same apps.
@@ -62,7 +62,7 @@ export interface SubformFiles {
     errors: Map<string, string>;
 }
 
-/** How a subform under one parent is keyed in `SubformFiles`. */
+/** How a subform under one parent is keyed in `SubformFiles`. `parent` is the parent's `{org}/{app}`. */
 export function subformKey(parent: string, dataType: string): string {
     return `${parent}|${dataType}`;
 }
@@ -89,7 +89,9 @@ export function compareCatalogue(
     onDisk: Iterable<string>,
     subformFiles: SubformFiles = { counts: new Map(), errors: new Map() }
 ): CatalogueDrift {
-    const known = new Set(catalogue.map((entry) => entry.app));
+    // Matched on the testmotor's {org}/{app}, since the app name alone is not unique there (dibk/et-v4 and hb/et-v4).
+    const idOf = (entry: CatalogueApp) => testmotorAppId(entry.org, entry.app);
+    const known = new Set(catalogue.map(idOf));
     const held = new Map(testmotor.map((entry) => [entry.appId, entry]));
     const files = new Set(onDisk);
 
@@ -100,27 +102,28 @@ export function compareCatalogue(
 
     const disagreements = catalogue
         .flatMap((entry) => {
-            const there = held.get(entry.app);
+            const there = held.get(idOf(entry));
             if (!there || there.mainFormId === entry.dataType) return [];
             return [{ org: entry.org, app: entry.app, catalogue: entry.dataType, testmotor: there.mainFormId }];
         })
         .sort((a, b) => a.app.localeCompare(b.app));
 
-    const sourceOf = (app: string, dataType: string): AppCoverage["source"] => (held.has(app) ? "testmotor" : files.has(dataType) ? "disk" : "none");
+    const sourceOf = (appId: string, dataType: string): AppCoverage["source"] =>
+        held.has(appId) ? "testmotor" : files.has(dataType) ? "disk" : "none";
 
     const entries = catalogue.map((entry): AppCoverage => ({
         org: entry.org,
         app: entry.app,
         dataType: entry.dataType,
         kind: "entry",
-        source: sourceOf(entry.app, entry.dataType)
+        source: sourceOf(idOf(entry), entry.dataType)
     }));
 
     // One per parent, because that is how the testmotor files them and how examples.ts reads them. A parent the
     // testmotor does not hold has no subform examples, whatever it was or was not asked.
     const subforms = catalogue.flatMap((entry) =>
         entry.subForms.map((subform): AppCoverage => {
-            const key = subformKey(entry.app, subform.dataType);
+            const key = subformKey(idOf(entry), subform.dataType);
             const coverage: AppCoverage = {
                 org: subform.org,
                 app: subform.app,
@@ -131,7 +134,7 @@ export function compareCatalogue(
             };
             const error = subformFiles.errors.get(key);
             if (error !== undefined) return { ...coverage, source: "error", error };
-            return held.has(entry.app) && (subformFiles.counts.get(key) ?? 0) > 0 ? { ...coverage, source: "testmotor" } : coverage;
+            return held.has(idOf(entry)) && (subformFiles.counts.get(key) ?? 0) > 0 ? { ...coverage, source: "testmotor" } : coverage;
         })
     );
 

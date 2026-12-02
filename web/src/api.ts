@@ -91,10 +91,11 @@ export const api = {
     getLocaltestUsers: () => request<LocaltestUsers>("/localtest/users"),
 
     getCatalogue: () => request<CatalogueApp[]>("/catalogue"),
-    // The app is part of both, because the main form examples come from the testmotor and it is
-    // keyed by app id: fa-v3 and fa-v5 are both filed under the data type FA and differ.
-    getExamples: (app: string) => request<ExamplesResponse>(`/examples?${new URLSearchParams({ app })}`),
-    getExampleFile: (params: { kind: ExampleKind; group: string; name: string; app: string }) =>
+    // The org and app are part of both, because the main form examples come from the testmotor and it is
+    // keyed by app id, {org}/{app}: fa-v3 and fa-v5 are both filed under the data type FA and differ, and
+    // dibk/et-v4 and hb/et-v4 are different apps.
+    getExamples: (org: string, app: string) => request<ExamplesResponse>(`/examples?${new URLSearchParams({ org, app })}`),
+    getExampleFile: (params: { kind: ExampleKind; group: string; name: string; org: string; app: string }) =>
         request<ExampleContent>(`/examples/file?${new URLSearchParams(params)}`),
 
     // The sweep is a job rather than a request: a hundred posts and a hundred deletes, so it is

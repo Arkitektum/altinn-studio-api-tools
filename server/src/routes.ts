@@ -158,16 +158,16 @@ router.get("/catalogue", (_req, res) => {
 
 /**
  * What is on offer for one app. The app matters because the main form and subform examples come
- * from the testmotor, which is keyed by app id rather than by data type. Without one, only the examples
- * still on disk are listed.
+ * from the testmotor, which is keyed by app id (`{org}/{app}`) rather than by data type. Without
+ * both an org and an app, only the examples still on disk are listed.
  */
-const examplesSchema = z.object({ app: z.string().trim().default("") });
+const examplesSchema = z.object({ org: z.string().trim().default(""), app: z.string().trim().default("") });
 
 router.get(
     "/examples",
     asyncHandler(async (req, res) => {
         const query = examplesSchema.parse(req.query);
-        res.json(await listExamples(query.app));
+        res.json(await listExamples(query.org, query.app));
     })
 );
 
@@ -177,6 +177,7 @@ const exampleFileSchema = z.object({
     group: z.string().trim().default(""),
     name: z.string().trim().min(1),
     // Which app's main form example, for the same reason as above.
+    org: z.string().trim().default(""),
     app: z.string().trim().default("")
 });
 
@@ -184,7 +185,7 @@ router.get(
     "/examples/file",
     asyncHandler(async (req, res) => {
         const query = exampleFileSchema.parse(req.query);
-        res.json(await readExample(query.kind, query.group, query.name, query.app));
+        res.json(await readExample(query.kind, query.group, query.name, query.org, query.app));
     })
 );
 

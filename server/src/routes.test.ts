@@ -328,6 +328,35 @@ describe("input the schemas reject", () => {
         assert.deepEqual(issuePaths(body), ["kind"]);
     });
 
+    it("hands the org and the app on to the testmotor as one {org}/{app} id, for the listing and for a file", async () => {
+        const { clearTestmotorCache } = await import("./testmotorClient.js");
+        clearTestmotorCache();
+        const asked: string[] = [];
+        globalThis.fetch = (async (input: unknown) => {
+            const { pathname } = new URL(String(input));
+            asked.push(pathname);
+            const body =
+                pathname === "/api/altinn-app"
+                    ? [{ appId: "hb/an-v2", mainFormId: "AN" }]
+                    : pathname === "/api/xml/hb/an-v2"
+                      ? { lang: "nb", isFallback: false, files: [{ name: "Husbanken", contents: "<hb/>" }] }
+                      : [];
+            return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+        }) as typeof fetch;
+        try {
+            const listed = await call("/api/examples?org=hb&app=an-v2");
+            const file = await call("/api/examples/file?kind=form&group=AN&name=Husbanken.xml&org=hb&app=an-v2");
+
+            assert.equal(listed.status, 200);
+            assert.equal(listed.body.remote.app, "hb/an-v2");
+            assert.equal(file.status, 200);
+            assert.equal(file.body.content, "<hb/>");
+            assert.ok(asked.includes("/api/xml/hb/an-v2"));
+        } finally {
+            clearTestmotorCache();
+        }
+    });
+
     it("rejects an example file with no name, since there is nothing to read", async () => {
         const { status, body } = await call("/api/examples/file?kind=form");
 

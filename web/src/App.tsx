@@ -392,7 +392,7 @@ export function App() {
                 try {
                     // The app as selected now, not as it was when the payload was saved: a saved
                     // payload is a pointer at the examples, and it is read as they stand today.
-                    files.set(refKey(ref), await api.getExampleFile({ ...ref, app }));
+                    files.set(refKey(ref), await api.getExampleFile({ ...ref, org, app }));
                 } catch {
                     /* left out of the map, which is what marks it missing below */
                 }

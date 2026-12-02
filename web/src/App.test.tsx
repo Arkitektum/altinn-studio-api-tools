@@ -61,13 +61,14 @@ const boot: Routes = {
 /** The one main form example the catalogue app below has. */
 const etExample = { name: "Maks.xml", label: "Maks", sizeBytes: 5, contentType: "application/xml", encoding: "utf8" };
 
-/** One app in the catalogue, whose example is only offered once that app is the one asked about. */
+/** One app in the catalogue, whose example is only offered once that app, under its org, is the one asked about. */
 const catalogueRoutes: Routes = {
     ...boot,
     "GET /api/catalogue": [{ org: "dibk", app: "et-v4", dataType: "ET", subForms: [] }],
     "GET /api/examples": (url: URL) => ({
         dir: "/examples",
-        groups: url.searchParams.get("app") === "et-v4" ? [{ kind: "form", key: "ET", files: [etExample] }] : []
+        groups:
+            url.searchParams.get("org") === "dibk" && url.searchParams.get("app") === "et-v4" ? [{ kind: "form", key: "ET", files: [etExample] }] : []
     }),
     "GET /api/examples/file": { ...etExample, content: "<ET/>" }
 };
@@ -369,6 +370,8 @@ describe("App", () => {
         await app.wait(800);
 
         assert.ok(stub.calls.includes("GET /api/examples/file"), "the example should have been loaded");
+        const asked = stub.url(stub.calls.indexOf("GET /api/examples/file")).searchParams;
+        assert.deepEqual([asked.get("org"), asked.get("app")], ["dibk", "et-v4"]);
         assert.equal(find<HTMLTextAreaElement>(app, "textarea").value, "<ET/>");
     });
 
@@ -573,6 +576,35 @@ describe("App", () => {
         assert.equal(postingTo(app), "New instance");
         assert.equal(instancePicked(app), "", "nothing to name once the post is the thing that creates it");
         assert.match(willCall(app), /\/instances {2}\(multipart/);
+    });
+
+    /* A saved payload points at its examples rather than copying them, and the testmotor names an app {org}/{app}. */
+    it("reads a saved payload's examples under the org that is selected", async (t) => {
+        seed({
+            org: "hb",
+            app: "et-v4",
+            savedPayloads: [
+                {
+                    id: "saved-1",
+                    name: "Husbanken",
+                    savedAt: "2026-12-01T12:00:00.000Z",
+                    org: "hb",
+                    app: "et-v4",
+                    elements: [{ dataType: "ET", example: { kind: "form", group: "ET", name: "Maks.xml" } }]
+                }
+            ]
+        });
+        const { app, stub } = await mount(t, { ...boot, "GET /api/examples/file": { ...etExample, content: "<ET/>" } });
+        await app.wait(700);
+
+        await click(app, findByText(app, "#panel-payload button", "Open"));
+        await click(app, find(app, "dialog .picklist__item"));
+        await app.wait(50);
+
+        const index = stub.calls.indexOf("GET /api/examples/file");
+        assert.ok(index >= 0, "the example should have been read");
+        const asked = stub.url(index).searchParams;
+        assert.deepEqual([asked.get("org"), asked.get("app"), asked.get("name")], ["hb", "et-v4", "Maks.xml"]);
     });
 
     it("says so when the browser will not store a payload, and lists nothing it did not keep", async (t) => {

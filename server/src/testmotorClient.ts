@@ -36,6 +36,15 @@ export function testmotorConfigured(): boolean {
     return client.configured;
 }
 
+/**
+ * The id the testmotor knows an app by: `{org}/{app}`, as Altinn names it.
+ *
+ * The org is part of it because the app name alone is not unique there: `dibk/et-v4` and `hb/et-v4` are different apps. Empty when either half is, which is an app nothing can be asked for.
+ */
+export function testmotorAppId(org: string, app: string): string {
+    return org && app ? `${org}/${app}` : "";
+}
+
 /** The apps the testmotor holds example data for. */
 export function fetchTestmotorApps(): Promise<TestmotorApp[]> {
     return client.fetchApps();

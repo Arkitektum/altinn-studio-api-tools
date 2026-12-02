@@ -7,6 +7,7 @@ import {
     fetchTestmotorApps,
     fetchTestmotorFormXml,
     fetchTestmotorSubformXml,
+    testmotorAppId,
     testmotorConfigured,
     type TestmotorXmlFile
 } from "./testmotorClient.js";
@@ -199,16 +200,16 @@ function describeRemote(file: TestmotorXmlFile): ExampleFile {
     };
 }
 
-/** The data type the testmotor files an app's main form under, or null if it does not hold the app. */
-async function remoteFormDataType(app: string): Promise<string | null> {
-    if (!app || !testmotorConfigured()) return null;
+/** The data type the testmotor files an app's main form under, or null if it does not hold the app. `appId` is `{org}/{app}`. */
+async function remoteFormDataType(appId: string): Promise<string | null> {
+    if (!appId || !testmotorConfigured()) return null;
     const apps = await fetchTestmotorApps();
-    return apps.find((entry) => entry.appId === app)?.mainFormId ?? null;
+    return apps.find((entry) => entry.appId === appId)?.mainFormId ?? null;
 }
 
-/** Whether the testmotor holds an app at all, which decides whether there is anything to ask it for. */
-async function testmotorHolds(app: string): Promise<boolean> {
-    return (await fetchTestmotorApps()).some((entry) => entry.appId === app);
+/** Whether the testmotor holds an app at all, which decides whether there is anything to ask it for. `appId` is `{org}/{app}`. */
+async function testmotorHolds(appId: string): Promise<boolean> {
+    return (await fetchTestmotorApps()).some((entry) => entry.appId === appId);
 }
 
 /** Every subform data type the catalogue declares, once each, in catalogue order. */
@@ -221,14 +222,16 @@ function catalogueSubformDataTypes(): string[] {
  *
  * The testmotor files subform examples per app, and the same subform can hold different files under different apps, so the selected app's own files are the right ones when it declares the subform. Any other app, a subform app opened on its own or one the catalogue does not name, gets the files of the first catalogue app that declares it, so every subform still has examples whatever is selected.
  *
- * @param app - The selected app, possibly empty.
+ * @param appId - The selected app as `{org}/{app}`, possibly empty.
  * @param dataType - The subform's data type.
- * @returns The app to ask, or null when no catalogue app declares the data type.
+ * @returns The app to ask, as `{org}/{app}`, or null when no catalogue app declares the data type.
  */
-function subformSourceApp(app: string, dataType: string): string | null {
+function subformSourceApp(appId: string, dataType: string): string | null {
     const declares = (entry: (typeof appCatalogue)[number]) => entry.subForms.some((subForm) => subForm.dataType === dataType);
-    if (appCatalogue.some((entry) => entry.app === app && declares(entry))) return app;
-    return appCatalogue.find(declares)?.app ?? null;
+    const idOf = (entry: (typeof appCatalogue)[number]) => testmotorAppId(entry.org, entry.app);
+    if (appCatalogue.some((entry) => idOf(entry) === appId && declares(entry))) return appId;
+    const first = appCatalogue.find(declares);
+    return first ? idOf(first) : null;
 }
 
 /**
@@ -236,11 +239,11 @@ function subformSourceApp(app: string, dataType: string): string | null {
  *
  * Each is asked for separately, so one that fails costs that subform rather than the rest.
  */
-async function readRemoteSubformGroups(app: string): Promise<{ groups: ExampleGroup[]; errors: Record<string, string> }> {
+async function readRemoteSubformGroups(appId: string): Promise<{ groups: ExampleGroup[]; errors: Record<string, string> }> {
     const errors: Record<string, string> = {};
     const groups = await Promise.all(
         catalogueSubformDataTypes().map(async (dataType): Promise<ExampleGroup | null> => {
-            const source = subformSourceApp(app, dataType);
+            const source = subformSourceApp(appId, dataType);
             try {
                 if (!source || !(await testmotorHolds(source))) return null;
                 const files = (await fetchTestmotorSubformXml(source, dataType)).map(describeRemote);
@@ -260,7 +263,7 @@ async function readRemoteSubformGroups(app: string): Promise<{ groups: ExampleGr
 /** Where the testmotor examples came from, so a page that got none can say why. */
 export interface RemoteFormSource {
     url: string;
-    /** The app they were asked for. Main form examples are only main form examples of something. */
+    /** The app they were asked for, as `{org}/{app}`. Main form examples are only main form examples of something. */
     app: string;
     /**
      * Null when every fetch worked, including when the testmotor simply does not hold this app. Otherwise every reason
@@ -277,7 +280,7 @@ export interface ExampleCatalogue {
     /** Where the examples that are still on disk are read from. */
     dir: string;
     groups: ExampleGroup[];
-    /** Null when no app is selected, or when the testmotor is switched off. */
+    /** Null when no app is selected (org and app both), or when the testmotor is switched off. */
     remote: RemoteFormSource | null;
 }
 
@@ -286,7 +289,9 @@ export interface ExampleCatalogue {
  *
  * The attachment dummies come off disk, and so does the one form the testmotor does not hold. The
  * main form and the subforms come from the testmotor, which is why this takes an app at all: the
- * testmotor is keyed by app id, and it has to be, since fa-v3 and fa-v5 are both filed under the
+ * testmotor is keyed by app id, `{org}/{app}` as in Altinn, and it has to be. The org is part of it
+ * since dibk/et-v4 and hb/et-v4 are different apps, and the data type alone is not enough either,
+ * since fa-v3 and fa-v5 are both filed under the
  * data type FA and hold different data, and the same subform holds different files under disp-v1
  * and fts-v1. An app the testmotor does not hold contributes no main form group, and gets each
  * subform as the first catalogue app declaring it holds it.
@@ -294,10 +299,11 @@ export interface ExampleCatalogue {
  * A testmotor that cannot be reached is reported rather than thrown. The attachment dummies are
  * still worth having, and the page can say what happened to the rest.
  */
-export async function listExamples(app = ""): Promise<ExampleCatalogue> {
+export async function listExamples(org = "", app = ""): Promise<ExampleCatalogue> {
     const [forms, attachments] = await Promise.all([readFormGroups(), readAttachmentGroups()]);
+    const appId = testmotorAppId(org, app);
 
-    if (!app || !testmotorConfigured()) {
+    if (!appId || !testmotorConfigured()) {
         return { dir: config.exampleDataDir, groups: [...forms, ...attachments], remote: null };
     }
 
@@ -305,24 +311,24 @@ export async function listExamples(app = ""): Promise<ExampleCatalogue> {
     const mainForm = (async (): Promise<ExampleGroup | null> => {
         let dataType: string | null = null;
         try {
-            dataType = await remoteFormDataType(app);
+            dataType = await remoteFormDataType(appId);
             if (!dataType) return null;
-            const files = (await fetchTestmotorFormXml(app)).map(describeRemote);
+            const files = (await fetchTestmotorFormXml(appId)).map(describeRemote);
             return files.length > 0 ? { kind: "form", key: dataType, files } : null;
         } catch (error) {
             // When the testmotor's own list is what failed, it never said which data type the app's main form is, so the catalogue's is used.
-            const key = dataType ?? appCatalogue.find((entry) => entry.app === app)?.dataType;
+            const key = dataType ?? appCatalogue.find((entry) => entry.org === org && entry.app === app)?.dataType;
             if (key) mainFormErrors[key] = error instanceof Error ? error.message : String(error);
             return null;
         }
     })();
-    const [group, subforms] = await Promise.all([mainForm, readRemoteSubformGroups(app)]);
+    const [group, subforms] = await Promise.all([mainForm, readRemoteSubformGroups(appId)]);
 
     const errors = { ...subforms.errors, ...mainFormErrors };
     // The main form's reason first, since it is the one most elements are waiting on. A reason the subforms share with
     // it, which is what a testmotor that cannot be reached at all gives, is said once.
     const reasons = [...new Set([...Object.values(mainFormErrors), ...Object.values(subforms.errors)])];
-    const remote: RemoteFormSource = { url: config.testmotorUrl, app, error: reasons.length > 0 ? reasons.join(" ") : null, errors };
+    const remote: RemoteFormSource = { url: config.testmotorUrl, app: appId, error: reasons.length > 0 ? reasons.join(" ") : null, errors };
     const groups = [...(group ? [group] : []), ...forms, ...subforms.groups, ...attachments];
     return { dir: config.exampleDataDir, groups, remote };
 }
@@ -343,7 +349,7 @@ export interface ExampleContent {
  * `group` is the data type directory for forms and subforms. Attachments are flat, so for them
  * it is not part of the path at all, and instead names the content type to post the file as.
  *
- * `app` is what decides whether a form example is the testmotor's or the disk's. When the
+ * `org` and `app` are what decide whether a form example is the testmotor's or the disk's. When the
  * testmotor holds the app, it is the only source asked: the disk copies of those forms were
  * removed, and falling back to one that is not there would only turn a clear error into a 404.
  *
@@ -351,7 +357,7 @@ export interface ExampleContent {
  * offered it from: the selected app when it declares the subform, otherwise the first catalogue
  * app that does.
  */
-export async function readExample(kind: ExampleKind, group: string, fileName: string, app = ""): Promise<ExampleContent> {
+export async function readExample(kind: ExampleKind, group: string, fileName: string, org = "", app = ""): Promise<ExampleContent> {
     if (!(kind in KIND_DIRS)) {
         throw new HttpError(400, `Unknown example kind "${kind}".`);
     }
@@ -360,21 +366,22 @@ export async function readExample(kind: ExampleKind, group: string, fileName: st
         throw new HttpError(400, `Cannot read "${fileName}". Known example formats: ${Object.keys(FORMATS).join(", ")}.`);
     }
 
-    if (kind === "form" && app && testmotorConfigured()) {
+    const appId = testmotorAppId(org, app);
+    if (kind === "form" && appId && testmotorConfigured()) {
         let files: TestmotorXmlFile[] | null = null;
         try {
-            files = (await remoteFormDataType(app)) ? await fetchTestmotorFormXml(app) : null;
+            files = (await remoteFormDataType(appId)) ? await fetchTestmotorFormXml(appId) : null;
         } catch (error) {
             throw new HttpError(
                 502,
-                `Could not read the examples for ${app} from the testmotor: ${error instanceof Error ? error.message : String(error)}`
+                `Could not read the examples for ${appId} from the testmotor: ${error instanceof Error ? error.message : String(error)}`
             );
         }
 
         if (files) {
             const file = files.find((entry) => `${entry.name}.xml` === fileName);
             if (!file) {
-                throw new HttpError(404, `The testmotor has no example "${fileName}" for ${app}.`);
+                throw new HttpError(404, `The testmotor has no example "${fileName}" for ${appId}.`);
             }
             const described = describeRemote(file);
             return {
@@ -388,7 +395,7 @@ export async function readExample(kind: ExampleKind, group: string, fileName: st
     }
 
     if (kind === "subform" && testmotorConfigured()) {
-        const source = subformSourceApp(app, group);
+        const source = subformSourceApp(appId, group);
         if (source) {
             let files: TestmotorXmlFile[];
             try {

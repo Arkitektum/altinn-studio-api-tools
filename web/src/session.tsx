@@ -131,14 +131,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     /*
      * What there is to load into a data element: the attachment dummies are files on the server, but the main form and subform examples come from
-     * the testmotor, keyed by app id. So this is keyed on the app as typed and gated on the typing
+     * the testmotor, keyed by app id ({org}/{app}). So this is keyed on the org and app as typed and gated on the typing
      * having stopped, the same as the app probe above it, and for the same reason.
      *
      * No token is involved. An app that has not been probed, or cannot be, still has examples.
      */
     const examplesQuery = useQuery({
-        queryKey: queryKeys.examples(app),
-        queryFn: () => api.getExamples(app),
+        queryKey: queryKeys.examples(org, app),
+        queryFn: () => api.getExamples(org, app),
         enabled: targetSettled
     });
 

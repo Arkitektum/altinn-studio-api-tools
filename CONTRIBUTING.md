@@ -107,7 +107,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) first. The two conventions that decide m
 
 ## Adding things
 
-**A main form example.** Not here. Add it to the testmotor's Azure file share under `{appId}/forms/`, which is where the tool reads them from and where they get their dates re-stamped. See [Example data](https://arkitektum.github.io/altinn-studio-api-tools/example-data/) for why.
+**A main form example.** Not here. Add it to the testmotor's Azure file share under `{org}/{app}/forms/`, which is where the tool reads them from and where they get their dates re-stamped. See [Example data](https://arkitektum.github.io/altinn-studio-api-tools/example-data/) for why.
 
 **A subform example.** Not here either. Add it to the testmotor's Azure file share as a predefined attachment of the app that declares it, under the subform's data type. The testmotor files them per app, and the tool reads them per app.
 

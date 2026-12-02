@@ -68,8 +68,8 @@ export const queryKeys = {
     /** Read once at startup and not keyed on anything: the server's own settings and fixtures. */
     config: () => ["config"] as const,
     catalogue: () => ["catalogue"] as const,
-    /** Keyed on the app, since its main form examples come from the testmotor rather than disk. */
-    examples: (app: string) => ["examples", app] as const,
+    /** Keyed on the org and app, since its main form examples come from the testmotor, which names apps {org}/{app}. */
+    examples: (org: string, app: string) => ["examples", org, app] as const,
     /** The one sweep the server runs at a time, so it is keyed on nothing. */
     sweep: () => ["sweep"] as const,
     localtestStatus: () => ["localtest", "status"] as const,

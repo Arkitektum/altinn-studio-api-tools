@@ -88,7 +88,7 @@ export async function sweepOne(token: string, target: FileTarget, keep: boolean)
     const { org, app, dataType, file, label, party } = target;
     const row: SweepRow = { app: `${org}/${app}`, dataType, file, label, outcome: "identical", differences: 0, rowIds: 0, detail: [] };
 
-    const example = await readExample(target.kind, dataType, file, app);
+    const example = await readExample(target.kind, dataType, file, org, app);
 
     const posted = await postDataToApp(token, {
         org,
@@ -217,7 +217,7 @@ export async function planSweep(token: string, request: SweepRequest): Promise<{
 
         // Per app rather than once for the sweep: the main form examples come from the testmotor,
         // keyed by app id, so what is on offer moves as the sweep walks the catalogue.
-        const { groups, remote } = await listExamples(target.app);
+        const { groups, remote } = await listExamples(target.org, target.app);
         if (remote?.error) skipped.push(`${label}: testmotor examples unavailable, ${remote.error}`);
 
         // Only what the app has a model for, since only those go through a model to be mangled.
