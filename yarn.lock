@@ -770,7 +770,7 @@ __metadata:
   resolution: "altinn-studio-api-tools@workspace:."
   dependencies:
     concurrently: "npm:^10.0.7"
-    oxlint: "npm:^1.95.0"
+    oxlint: "npm:^1.96.0"
     prettier: "npm:^3.10.1"
   languageName: unknown
   linkType: soft
@@ -1739,7 +1739,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"oxlint@npm:^1.95.0":
+"oxlint@npm:^1.96.0":
   version: 1.96.0
   resolution: "oxlint@npm:1.96.0"
   dependencies:
