@@ -27,9 +27,8 @@ export interface CatalogueApp {
 /**
  * The shared list, carrying only the fields this server serves.
  *
- * The package also holds the layout files a few apps name, which the components API reads and nothing here does.
- * `GET /catalogue` answers with this array as it stands, so letting a new field through would change that response
- * as a side effect of sharing the data rather than because anything asked for it.
+ * `GET /catalogue` answers with this array as it stands, so a field added to the package would otherwise change that
+ * response as a side effect of sharing the data rather than because anything asked for it.
  */
 export const appCatalogue: CatalogueApp[] = sharedCatalogue.map((entry) => ({
     org: entry.org,
