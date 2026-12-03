@@ -1,47 +1,50 @@
 // The tool's own palette, so the docs and the app it documents look like one thing. The values
-// are copied from the :root block at the top of web/src/styles.css. Muted blue accent, no purple.
+// are the app's, from the :root block of web/src/styles/base.css, and server/src/docsPalette.test.ts
+// keeps them so. The theme's Sass works on opaque colours, so where the app's is translucent the
+// value here is opaque: --bg-header for --bg-subtle (the app's own match for it over the page), and
+// --bg-inset laid over --bg. Blue accent, no purple.
 //
 // Every name here is a just-the-docs variable declared with !default, so this file wins. A name
 // that a future version of the theme drops becomes inert rather than breaking the build.
 
-$body-background-color: #1c1e21;
-$sidebar-color: #191b1e;
-$search-background-color: #24272b;
-$table-background-color: #24272b;
-$code-background-color: #191b1e;
-$feedback-color: #24272b;
-$base-button-color: #24272b;
+$body-background-color: #101827;
+$sidebar-color: #0c131e;
+$search-background-color: #1d2636;
+$table-background-color: #1d2636;
+$code-background-color: #0c131e;
+$feedback-color: #1d2636;
+$base-button-color: #1d2636;
 
-$border-color: #34383d;
+$border-color: #2b384f;
 
-$body-text-color: #e4e6e9;
-$body-heading-color: #e4e6e9;
-$nav-child-link-color: #a2a9b1;
-$search-result-preview-color: #7d848c;
+$body-text-color: #e2e6ee;
+$body-heading-color: #e2e6ee;
+$nav-child-link-color: #b9bec5;
+$search-result-preview-color: #9ca0a8;
 
-$link-color: #7dabdd;
-$btn-primary-color: #7dabdd;
+$link-color: #67b4fb;
+$btn-primary-color: #67b4fb;
 
 // Syntax highlighting, restrained: strings and keywords carry colour, the rest is text.
-$code-linenumber-color: #7d848c;
+$code-linenumber-color: #9ca0a8;
 
 // The theme uses these for callouts. Kept to the same three the tool uses for status.
-$green-000: #66c48d;
-$green-100: #66c48d;
-$green-300: #2f4a3a;
-$red-000: #ef8b83;
-$red-100: #ef8b83;
-$red-300: #573331;
-$yellow-000: #ddb264;
-$yellow-100: #ddb264;
-$yellow-300: #4d422a;
-$blue-000: #7dabdd;
-$blue-100: #7dabdd;
-$blue-300: #35506b;
+$green-000: #14d880;
+$green-100: #14d880;
+$green-300: #234d36;
+$red-000: #fd8178;
+$red-100: #fd8178;
+$red-300: #602c2b;
+$yellow-000: #ecad1a;
+$yellow-100: #ecad1a;
+$yellow-300: #51411b;
+$blue-000: #67b4fb;
+$blue-100: #67b4fb;
+$blue-300: #1e588f;
 
 // The theme's purples reach the nav, the buttons and the labels. Pointed at the accent instead,
 // so nothing is purple by accident.
-$purple-000: #7dabdd;
-$purple-100: #7dabdd;
-$purple-200: #7dabdd;
-$purple-300: #35506b;
+$purple-000: #67b4fb;
+$purple-100: #67b4fb;
+$purple-200: #67b4fb;
+$purple-300: #1e588f;

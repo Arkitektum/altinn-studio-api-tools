@@ -3,17 +3,18 @@
 // The aim is the same as the tool's: system fonts, hairline borders, one accent, no decoration.
 // Anything here is either matching the app or undoing a flourish.
 
+// The same values as in ../color_schemes/altinn.scss, taken from web/src/styles/base.css and checked by server/src/docsPalette.test.ts.
 :root {
-    --altinn-bg: #1c1e21;
-    --altinn-bg-subtle: #24272b;
-    --altinn-bg-inset: #191b1e;
-    --altinn-border: #34383d;
-    --altinn-text: #e4e6e9;
-    --altinn-muted: #a2a9b1;
-    --altinn-faint: #7d848c;
-    --altinn-accent: #7dabdd;
-    --altinn-accent-bg: #222f3c;
-    --altinn-accent-border: #35506b;
+    --altinn-bg: #101827;
+    --altinn-bg-subtle: #1d2636;
+    --altinn-bg-inset: #0c131e;
+    --altinn-border: #2b384f;
+    --altinn-text: #e2e6ee;
+    --altinn-muted: #b9bec5;
+    --altinn-faint: #9ca0a8;
+    --altinn-accent: #67b4fb;
+    --altinn-accent-bg: #1a2f44;
+    --altinn-accent-border: #1e588f;
 
     // Dark native controls and scrollbars, without restyling them.
     color-scheme: dark;

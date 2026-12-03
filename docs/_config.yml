@@ -22,7 +22,7 @@ plugins:
 
 # The tool's own palette, in _sass/color_schemes/altinn.scss. Dark only, and no purple: the
 # theme's default accent reaches the nav, the buttons and the labels, so it is pointed at the
-# app's muted blue instead.
+# app's blue instead.
 color_scheme: altinn
 search_enabled: true
 heading_anchors: true

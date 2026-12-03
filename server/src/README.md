@@ -18,4 +18,4 @@ The backend's source. `index.ts` starts the server, `app.ts` builds the Express 
 | `catalogueDrift.ts`                                                            | Where the app catalogue and the testmotor disagree                                                                                |
 | `contentTypeGaps.ts`, `storedDiffSweep.ts`, `catalogueCheck.ts`                | The `gaps`, `diff` and `catalogue` scripts in `server/package.json`                                                               |
 
-Tests sit next to the code as `*.test.ts` and run with `node:test` through `tsx`, with Altinn stubbed. `relatedRepositories.test.ts` checks this repository's row in `ARCHITECTURE.md` against `package.json`.
+Tests sit next to the code as `*.test.ts` and run with `node:test` through `tsx`, with Altinn stubbed. `relatedRepositories.test.ts` checks this repository's row in `ARCHITECTURE.md` against `package.json`. `docsPalette.test.ts` checks that the documentation site's colours in `docs/_sass` are the app's, from `web/src/styles/base.css`.
