@@ -14,4 +14,4 @@ The UI's logic, kept out of the components so it can be tested as plain function
 | The run log and display                      | `logResults.ts`, `curl.ts`, `format.ts`, `highlight.ts`                                                                                                                   |
 | Hooks and browser helpers                    | `useLocalStorage.ts`, `useDebounced.ts`, `useScrollSpy.ts`, `scrollSpy.ts`                                                                                                |
 
-Tests sit next to the code as `<name>.test.ts`, for every file except `useDebounced.ts` and `useScrollSpy.ts`.
+Tests sit next to the code as `<name>.test.ts`, or `<name>.test.tsx` for the hooks, which are rendered in a small component to run.
