@@ -1,0 +1,19 @@
+# `web/src/components`
+
+The React components `App.tsx` assembles into the page. Each panel takes its state from `App` and the session, and leaves its decisions to [`../lib/`](../lib/).
+
+## Contents
+
+| Files                                                                                                                                                                          | What they hold                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TokenPanel.tsx`, `TargetPanel.tsx`, `PayloadPanel.tsx`, `PrevalidationPanel.tsx`, `PostPanel.tsx`, `InstancesPanel.tsx`, `FetchPanel.tsx`, `PdfPanel.tsx`, `ProcessPanel.tsx` | The working column's panels: Test user, Target, Payload, Prevalidation, Post, Instances, Data element, Pdf and Process                                 |
+| `ValidationPanel.tsx`, `RunLog.tsx`                                                                                                                                            | The sidebar: validation results and every request made                                                                                                 |
+| `Chain.tsx`                                                                                                                                                                    | The rail down the left, one row per step                                                                                                               |
+| `PayloadElement.tsx`, `ExamplePicker.tsx`, `SavedPayloads.tsx`                                                                                                                 | One data element card, its example picker, and saving and loading whole payloads                                                                       |
+| `CompareSection.tsx`, `SweepWindow.tsx`                                                                                                                                        | Compare with stored in the Data element panel, and the window that runs it over every example                                                          |
+| `PdfModal.tsx`                                                                                                                                                                 | The rendered pdf in a window                                                                                                                           |
+| `Panel.tsx`, `Modal.tsx`, `ErrorBoundary.tsx`                                                                                                                                  | The card every panel is drawn on, the dialog window, and the screen shown when a render throws                                                         |
+| `Code.tsx`, `CodeEditor.tsx`, `Dump.tsx`                                                                                                                                       | Highlighted XML and JSON, the editable version, and a request or response body                                                                         |
+| `CallUrl.tsx`, `CopyButton.tsx`, `Explained.tsx`, `Icon.tsx`, `LanguagePicker.tsx`, `Notice.tsx`                                                                               | Small shared pieces: the request a panel makes, copy to clipboard, a hint with more behind it, the SVG icons, the nb/nn/en picker and the error notice |
+
+The components are covered by `../App.test.tsx`, which renders the whole app.

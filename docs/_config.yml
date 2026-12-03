@@ -8,6 +8,10 @@ baseurl: /altinn-studio-api-tools
 # /getting-started.html. Relative links between the pages are rewritten to match.
 permalink: pretty
 
+# The folder's README.md describes these files for someone browsing the repository, and is not a page of the site.
+exclude:
+    - README.md
+
 # Built by GitHub Pages from this folder. Deliberately unpinned: this site has no styling of its
 # own to protect, so following the theme's default branch costs nothing and a tag typo would
 # break the build.
