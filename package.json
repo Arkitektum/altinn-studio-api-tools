@@ -24,7 +24,7 @@
         "node": ">=24"
     },
     "devDependencies": {
-        "concurrently": "^10.0.7",
+        "concurrently": "^10.1.0",
         "oxlint": "^1.96.0",
         "prettier": "^3.10.1"
     },
