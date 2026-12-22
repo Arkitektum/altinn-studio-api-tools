@@ -488,6 +488,27 @@ describe("binary data elements", () => {
         assert.equal(step?.requestPreview, "[10 bytes, base64 encoded]");
     });
 
+    it("keeps the instance it had reached when the answer to an upload breaks off", async () => {
+        const stub = stubAltinn([
+            ["GET /api/v1/applicationmetadata", () => metadata(ET_FORM)],
+            ["POST /instances?", () => ({ status: 201, json: { id: `510001/${GUID}`, data: [] } })]
+        ]);
+        active = stub;
+        const answering = globalThis.fetch;
+        globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+            if (!String(input).includes("/data")) return answering(input, init);
+            const body = new ReadableStream({ start: (controller) => controller.error(new Error("terminated")) });
+            return new Response(body, { status: 201 });
+        }) as typeof fetch;
+
+        const result = await postDataToApp("test-token", { ...baseRequest, dataElements: [{ dataType: "ET", content: "<ET/>" }] });
+
+        assert.equal(result.ok, false);
+        assert.equal(result.instanceGuid, GUID);
+        assert.equal(result.failedAt, 'Upload of data element "ET" failed.');
+        assert.match(result.steps.at(-1)?.error ?? "", /answered 201, but reading the answer failed: terminated/);
+    });
+
     it("logs a long text body cut short, and says so, while sending all of it", async () => {
         const stub = stubAltinn([
             ["GET /api/v1/applicationmetadata", () => metadata(ET_FORM)],

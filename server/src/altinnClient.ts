@@ -61,9 +61,33 @@ function reportable(headers: Headers): Record<string, string> {
 }
 
 /**
+ * What stands in for a response that never came, or that broke off while it was being read.
+ *
+ * `answered` is the response in the second case. What the app answered with is said, because the
+ * request may well have done its work: a post answered 201 has stored something even though what it
+ * stored was never read. The status is the failure's own, since the call as a whole did not succeed.
+ */
+function noResponse(request: AltinnRequest, requestHeaders: Record<string, string>, error: unknown, answered?: Response): AltinnResponse {
+    const reason = withoutToken(error instanceof Error ? error.message : String(error), request.token);
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    const subject = answered
+        ? `Request to ${request.url} was answered ${[answered.status, answered.statusText].join(" ").trim()}, but reading the answer`
+        : `Request to ${request.url}`;
+    return {
+        ok: false,
+        status: timedOut ? 504 : 502,
+        statusText: timedOut ? "Gateway Timeout" : "Bad Gateway",
+        body: { error: timedOut ? `${subject} timed out after ${config.requestTimeoutMs} ms.` : `${subject} failed: ${reason}` },
+        contentType: null,
+        requestHeaders
+    };
+}
+
+/**
  * Thin fetch wrapper for Altinn endpoints: attaches the bearer token, applies a timeout
- * and always returns a response object instead of throwing on non-2xx, so callers can
- * put the failing status into a step log.
+ * and always returns a response object instead of throwing, on a non-2xx, on no answer and on
+ * one that breaks off halfway, so callers can put the failing status into a step log and keep
+ * what the steps before it had found out.
  */
 export async function altinnFetch(request: AltinnRequest): Promise<AltinnResponse> {
     let requestHeaders: Record<string, string> = {};
@@ -86,26 +110,21 @@ export async function altinnFetch(request: AltinnRequest): Promise<AltinnRespons
             signal: AbortSignal.timeout(config.requestTimeoutMs)
         });
     } catch (error) {
-        const reason = withoutToken(error instanceof Error ? error.message : String(error), request.token);
-        const timedOut = error instanceof Error && error.name === "TimeoutError";
-        return {
-            ok: false,
-            status: timedOut ? 504 : 502,
-            statusText: timedOut ? "Gateway Timeout" : "Bad Gateway",
-            body: {
-                error: timedOut
-                    ? `Request to ${request.url} timed out after ${config.requestTimeoutMs} ms.`
-                    : `Request to ${request.url} failed: ${reason}`
-            },
-            contentType: null,
-            requestHeaders
-        };
+        return noResponse(request, requestHeaders, error);
+    }
+
+    // The body arrives after the status and headers, so the connection can still break here.
+    let content: Buffer;
+    try {
+        content = Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+        return noResponse(request, requestHeaders, error, response);
     }
 
     const contentType = response.headers.get("content-type");
 
     if (request.binaryResponse) {
-        const bytes = Buffer.from(await response.arrayBuffer());
+        const bytes = content;
         // Text formats stay readable in the log, and JSON is still parsed so error payloads read
         // the same as on any other request. Anything else gets a summary, because a wall of
         // mojibake would be worse than useless.
@@ -133,7 +152,7 @@ export async function altinnFetch(request: AltinnRequest): Promise<AltinnRespons
         };
     }
 
-    const text = await response.text();
+    const text = new TextDecoder().decode(content);
     let body: unknown = text.length > MAX_LOGGED_BODY ? `${text.slice(0, MAX_LOGGED_BODY)}…[truncated]` : text;
     if (contentType?.includes("json") && text.trim()) {
         try {

@@ -84,6 +84,60 @@ describe("altinnFetch request headers", () => {
     });
 });
 
+describe("altinnFetch when the answer breaks off", () => {
+    const original = globalThis.fetch;
+    afterEach(() => {
+        globalThis.fetch = original;
+    });
+
+    /** Answers 201 with the start of a body, and then `error` instead of the rest of it. */
+    function breakOff(error: Error): void {
+        globalThis.fetch = (async () => {
+            const body = new ReadableStream({
+                start(controller) {
+                    controller.enqueue(new TextEncoder().encode('{"id":'));
+                },
+                pull(controller) {
+                    controller.error(error);
+                }
+            });
+            return new Response(body, { status: 201, statusText: "Created", headers: { "content-type": "application/json" } });
+        }) as typeof fetch;
+    }
+
+    for (const binaryResponse of [false, true]) {
+        it(`is a failed request saying what the app answered, reading ${binaryResponse ? "bytes" : "text"}`, async () => {
+            breakOff(new Error("terminated by a-real-token"));
+            const response = await altinnFetch({ url: "http://localhost:1/data", method: "POST", token: "a-real-token", binaryResponse });
+            assert.equal(response.ok, false);
+            assert.equal(response.status, 502);
+            assert.deepEqual(response.body, {
+                error: "Request to http://localhost:1/data was answered 201 Created, but reading the answer failed: terminated by $TOKEN"
+            });
+            assert.equal(response.requestHeaders["authorization"], "Bearer $TOKEN");
+        });
+    }
+
+    it("is a timeout when it was the time that ran out", async () => {
+        breakOff(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+        const response = await altinnFetch({ url: "http://localhost:1/data" });
+        assert.equal(response.status, 504);
+        assert.match(String((response.body as { error: string }).error), /answered 201 Created, but reading the answer timed out after \d+ ms/);
+    });
+});
+
+describe("altinnFetch text", () => {
+    const original = globalThis.fetch;
+    afterEach(() => {
+        globalThis.fetch = original;
+    });
+
+    it("leaves out a byte order mark, which would keep json from being parsed", async () => {
+        globalThis.fetch = (async () => new Response('\uFEFF{"navn":"Søknad"}', { headers: { "content-type": "application/json" } })) as typeof fetch;
+        assert.deepEqual((await altinnFetch({ url: "http://localhost:1/data" })).body, { navn: "Søknad" });
+    });
+});
+
 describe("isTextual", () => {
     it("treats text subtypes and the xml/json family as text", () => {
         for (const type of [
