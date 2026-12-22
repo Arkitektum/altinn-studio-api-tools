@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { queryKeys } from "./queries";
-import { useAppRead, useInstanceRead } from "./reads";
+import { useAppRead, useInstanceRead, type InstanceRead } from "./reads";
 import { usePrevalidation } from "./writes";
 import { summarisePrevalidation } from "./lib/validationReport";
 import { useRunLog } from "./runLog";
@@ -55,6 +55,12 @@ const EMPTY_ELEMENT: DataElementInput = { dataType: "", content: "" };
 interface InstanceAnswer {
     read: ReadInstanceResult;
     validated: ValidateResult | null;
+}
+
+/** What the Process panel says while there is no process to show. */
+function processWaitsFor({ read, fetching, failure }: InstanceRead): string {
+    if (failure && !fetching) return "Needs the instance, which could not be read. The Data element panel says why.";
+    return read?.ok ? "The instance has no process." : "Reading the instance…";
 }
 
 export function App() {
@@ -724,7 +730,7 @@ export function App() {
 
                         {/* Where the instance stands, once a read has said. */}
                         <ProcessPanel
-                            notReady={waiting.process ?? (instanceProcess ? null : "Reading the instance…")}
+                            notReady={waiting.process ?? (instanceProcess ? null : processWaitsFor(instanceRead))}
                             process={instanceProcess}
                             onAdvance={() => advance.mutate({ language, before: { dataElements: instanceDataElements, process: instanceProcess } })}
                             failure={advance.data && advance.data.guid === instanceGuid ? advanceFailure(advance.data.result) : null}

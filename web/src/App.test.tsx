@@ -1778,6 +1778,68 @@ describe("App", () => {
         assert.equal(stub.calls.includes("GET /api/instances/pdf-targets"), false);
     });
 
+    describe("a read that fails", () => {
+        const refused = (message: string) => ({
+            ok: false,
+            steps: [{ index: 1, name: "Get", method: "GET", url: "http://local/x", status: 403, ok: false, durationMs: 1, error: message }],
+            failedAt: "Could not read it."
+        });
+        const refresh = (app: Rendered) => find<HTMLButtonElement>(app, "#panel-data-element .panel__head button");
+
+        it("says why the instance could not be read, and Refresh asks for it again", async (t) => {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });
+            let allowed = false;
+            const { app, stub } = await mount(t, {
+                ...boot,
+                "GET /api/instances": () =>
+                    allowed ? instanceRead(A, "ET") : { ...instanceRead(A, "ET"), ...refused("Not your party"), dataElements: [], process: null },
+                "GET /api/instances/validate": emptyValidation,
+                "GET /api/instances/data-element": elementRead,
+                "GET /api/instances/data-element/validate": emptyValidation
+            });
+            await app.wait(700);
+
+            const panel = () => find(app, "#panel-data-element").textContent ?? "";
+            assert.match(panel(), /Could not read the instance \(403\)\.Not your party/);
+            assert.doesNotMatch(panel(), /No data elements on it yet/);
+            assert.match(find(app, "#panel-process").textContent ?? "", /could not be read/);
+            assert.equal(refresh(app).disabled, false);
+
+            allowed = true;
+            await click(app, refresh(app));
+            await app.wait(100);
+            assert.equal(stub.calls.filter((made) => made === "GET /api/instances").length, 2);
+            assert.doesNotMatch(panel(), /Could not read/);
+            assert.match(elementsListed(app), /ET/);
+            assert.match(find(app, "#panel-process").textContent ?? "", /Task_1/);
+        });
+
+        it("says why a data element could not be read", async (t) => {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });
+            const { app } = await mount(t, {
+                ...boot,
+                "GET /api/instances": instanceRead(A, "ET"),
+                "GET /api/instances/validate": emptyValidation,
+                "GET /api/instances/data-element": { ...elementRead, ...refused("Not this one"), content: null },
+                "GET /api/instances/data-element/validate": emptyValidation
+            });
+            await app.wait(700);
+            assert.match(find(app, "#panel-data-element").textContent ?? "", /Could not read the data element \(403\)\.Not this one/);
+        });
+
+        it("does not say an instance without a process is still being read", async (t) => {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });
+            const { app } = await mount(t, {
+                ...boot,
+                "GET /api/instances": { ...instanceRead(A, "ET"), dataElements: [], process: null },
+                "GET /api/instances/validate": emptyValidation
+            });
+            await app.wait(700);
+            assert.match(find(app, "#panel-process").textContent ?? "", /The instance has no process/);
+            assert.match(find(app, "#panel-data-element").textContent ?? "", /No data elements on it yet/);
+        });
+    });
+
     /*
      * Nothing cancels a request, so a read can answer after the selection it was aimed at has moved.
      * The key it was aimed at is what lets the late one be dropped rather than written over the

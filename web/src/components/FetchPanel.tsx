@@ -14,7 +14,7 @@ import { changeMarks, type AdvanceOutcome } from "../lib/advanceOutcome";
 import { CompareSection } from "./CompareSection";
 import { Dump } from "./Dump";
 import { Modal } from "./Modal";
-import { ErrorNotice } from "./Notice";
+import { ReadFailureNotice } from "./Notice";
 import { Explained } from "./Explained";
 import { Panel } from "./Panel";
 import type { DataElementInput, DataElementSummary } from "../types";
@@ -54,7 +54,7 @@ export function FetchPanel({ notReady, id, dataGuid, onDataGuidChange, payload, 
     const queryClient = useQueryClient();
     const { instance, tokenId, tokenUsable, org, app, partyId, instanceGuid } = useSession();
     const { metadata } = useAppRead();
-    const { dataElements, process, fetching: readingInstance } = useInstanceRead();
+    const { dataElements, process, fetching: readingInstance, failure: instanceFailure, refetch: refetchInstance } = useInstanceRead();
 
     const canGetInstance = tokenUsable && Boolean(org && app && partyId && instanceGuid);
     const selected = dataElements.find((element) => element.id === dataGuid);
@@ -114,7 +114,6 @@ export function FetchPanel({ notReady, id, dataGuid, onDataGuidChange, payload, 
     }
 
     const busy = element.fetching || readingInstance;
-    const error = element.error;
 
     /**
      * Reads the selection and compares every form again as they stand, since neither waits for a
@@ -122,8 +121,15 @@ export function FetchPanel({ notReady, id, dataGuid, onDataGuidChange, payload, 
      * question is not whether the answers have gone stale but that they are being asked for again.
      * Active only, so the copies behind superseded edits are left alone, and a comparison with
      * nothing to compare against is disabled and so skipped.
+     *
+     * An instance that could not be read has no selection to read, so then it is the instance that
+     * is asked for again.
      */
     function refresh() {
+        if (instanceFailure) {
+            refetchInstance();
+            return;
+        }
         element.refetch();
         for (const { stored } of comparisons) {
             void queryClient.refetchQueries({
@@ -148,7 +154,12 @@ export function FetchPanel({ notReady, id, dataGuid, onDataGuidChange, payload, 
                         </span>
                         {/* Nothing here waits for a press, so the only button left is the one
                             that asks again: for an element the app has changed underneath us. */}
-                        <button type="button" className="btn btn--get" onClick={refresh} disabled={busy || !canGetInstance || !dataGuid}>
+                        <button
+                            type="button"
+                            className="btn btn--get"
+                            onClick={refresh}
+                            disabled={busy || !canGetInstance || !(dataGuid || instanceFailure)}
+                        >
                             {busy ? <span className="btn__spinner" /> : <Icon name="refresh" />}
                             Refresh
                         </button>
@@ -262,15 +273,15 @@ export function FetchPanel({ notReady, id, dataGuid, onDataGuidChange, payload, 
                         </>
                     )}
                 </>
+            ) : instanceFailure ? (
+                <ReadFailureNotice what="the instance" failure={instanceFailure} />
+            ) : readingInstance ? (
+                <p className="field__hint">Reading the instance…</p>
             ) : (
                 <p className="field__hint">No data elements on it yet. A new instance gets its form data element when it is created.</p>
             )}
 
-            {error ? (
-                <div className="above-m">
-                    <ErrorNotice error={error} />
-                </div>
-            ) : null}
+            {element.failure && <ReadFailureNotice what="the data element" failure={element.failure} />}
 
             {/* Inside the panel, because it compares the elements the select above lists. */}
             {dataElements.length > 0 && <CompareSection pairs={comparisons} />}

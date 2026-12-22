@@ -3,6 +3,7 @@ import { api } from "./api";
 import { queryKeys } from "./queries";
 import { useRunLog } from "./runLog";
 import { useSession } from "./session";
+import { readFailure, type ReadFailure } from "./lib/readFailure";
 import { logFromCompare, logFromDataElement, logFromRead, logFromValidation } from "./lib/logResults";
 import { EDIT_DELAY_MS, useSettled } from "./lib/useDebounced";
 import type { AppParty, CompareResult, DataElementSummary, ReadDataElementResult, ReadInstanceResult, ValidateResult } from "./types";
@@ -83,7 +84,10 @@ export interface InstanceRead {
     dataElements: DataElementSummary[];
     process: ReadInstanceResult["process"];
     fetching: boolean;
-    error: unknown;
+    /** Why there is nothing above to show, or null when the read worked or has not answered yet. */
+    failure: ReadFailure | null;
+    /** Asks again, which is the only way past a failed read: an answer stands until something asks. */
+    refetch: () => void;
     /** Whether the fields it is aimed at have settled, which the reads below it share. */
     aimed: boolean;
 }
@@ -127,7 +131,8 @@ export function useInstanceRead(): InstanceRead {
         dataElements: query.data?.read.dataElements ?? NO_ELEMENTS,
         process: query.data?.read.process ?? null,
         fetching: query.isFetching,
-        error: query.error,
+        failure: readFailure(query.data?.read ?? null, query.error),
+        refetch: () => void query.refetch(),
         aimed: aimed && settled
     };
 }
@@ -135,7 +140,8 @@ export function useInstanceRead(): InstanceRead {
 export interface DataElementRead {
     read: ReadDataElementResult | null;
     fetching: boolean;
-    error: unknown;
+    /** Why there is no content to show, or null when the read worked or has not answered yet. */
+    failure: ReadFailure | null;
     refetch: () => void;
 }
 
@@ -178,7 +184,7 @@ export function useDataElementRead(dataGuid: string, changedAt: string | null, b
     return {
         read: query.data ?? null,
         fetching: query.isFetching,
-        error: query.error,
+        failure: readFailure(query.data ?? null, query.error),
         refetch: () => void query.refetch()
     };
 }
