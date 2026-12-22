@@ -76,7 +76,7 @@ export interface Rendered {
     readonly container: HTMLElement;
     /** Runs the callback and lets React settle: effects, state and anything already resolved. */
     act(work?: () => void | Promise<void>): Promise<void>;
-    /** Waits `ms` of real time, for the debounces in `lib/autoRuns.ts`, and settles after. */
+    /** Waits `ms` of real time, for the debounces in `lib/useDebounced.ts`, and settles after. */
     wait(ms: number): Promise<void>;
     unmount(): Promise<void>;
 }

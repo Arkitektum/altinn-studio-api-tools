@@ -145,8 +145,7 @@ export interface ReportRequirements {
     /**
      * Messages about the form's own content, which no payload element answers.
      *
-     * Kept whole rather than counted. They were two numbers, on the grounds that the panel can do
-     * nothing about them, but an error is worth reading whether or not the tool can act on it: a
+     * Kept whole rather than counted. An error is worth reading whether or not the tool can act on it: a
      * submission with every document attached and an empty address field is still a submission that
      * would be refused, and "and one thing about the form's own content" does not say which.
      */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
-import { useRunLog } from "../runLog";
+import { HISTORY_LIMIT, useRunLog } from "../runLog";
 import { toCurl } from "../lib/curl";
 import { prettyJson } from "../lib/format";
 import { CopyButton } from "./CopyButton";
@@ -59,8 +59,10 @@ export function RunLog() {
             {entries.length === 0 && !running && (
                 <div className="log-empty">
                     <strong>No requests yet</strong>
-                    Every request this tool makes to Altinn is recorded here: method, URL, status, timing, and both bodies. Runs are kept, so a fetch
-                    no longer replaces a post.
+                    Every request this tool makes to Altinn is recorded here: method, URL, status, timing, and both bodies. The latest {
+                        HISTORY_LIMIT
+                    }{" "}
+                    are kept.
                 </div>
             )}
 

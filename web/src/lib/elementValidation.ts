@@ -6,7 +6,7 @@ import type { AppDataType, ProcessSummary } from "../types";
  * Altinn validates a data element against the task its data type belongs to. Once the process has
  * moved on, that task is behind the instance: an ended process has no task at all, and a process
  * sitting in another task validates against rules this element is not covered by. Either way the
- * answer is about a task the element is no longer in, which is worse than no answer, so the button
+ * answer is about a task the element is no longer in, which is worse than no answer, so the panel
  * says why instead of asking.
  *
  * A data type with no `taskId` is not blocked. It is not declared as belonging to one task, so

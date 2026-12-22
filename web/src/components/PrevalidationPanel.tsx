@@ -62,7 +62,7 @@ export function PrevalidationPanel({ notReady, dataElements, onChange, language,
      * What the report says about the form itself rather than about what is attached to it.
      *
      * The errors are listed, whether or not a document is missing. Nothing here can be added from
-     * this panel, which was the reason they were only counted, but a submission with every document
+     * this panel, but a submission with every document
      * attached and an empty field in the form is still one that would be refused, and "one thing
      * about the form's own content" does not say which thing. The warnings stay a count: they are
      * the larger half of a long report and the run log has all of it.

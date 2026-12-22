@@ -130,8 +130,8 @@ function count(n: number, noun: string): string {
 /**
  * What the report found, counted: "2 documents missing, 1 error, 7 warnings", or "nothing missing".
  *
- * Exported because the prevalidation panel leads its notice with the same sentence. The two used to
- * describe one report in two places and could be read as contradicting each other.
+ * Exported because the prevalidation panel leads its notice with the same sentence, so
+ * the two cannot be read as contradicting each other.
  */
 export function prevalidationCounts(prevalidation: PrevalidationSummary): string {
     const parts: string[] = [];
@@ -150,11 +150,8 @@ export type PrevalidationVerdict = "error" | "warning" | "clean";
  * And the same report as one word, which is what the rail row and the panel's notice are both
  * coloured by.
  *
- * One function because they were deciding it separately and answered different questions. The panel
- * asked only whether a required document was missing, so a report with an error inside the form and
- * four documents it recommends was a green notice under a red rail row, reading as two views of the
- * same report that disagreed. They never disagreed about the counts: the panel was colouring by a
- * narrower question than the one its notice looked like it was answering.
+ * One function, so both answer the same question. A panel asking only whether a required document is
+ * missing would show a green notice under a red rail row for a report with an error inside the form.
  *
  * Null where there is no verdict to give. A report that has not been asked for has found nothing,
  * and one the payload has moved on from describes something other than what is on screen.

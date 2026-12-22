@@ -44,10 +44,7 @@ interface InstancesPanelProps {
 /**
  * What a post goes to: creating an instance or adding to one that is there, and which one.
  *
- * Those are two questions and they were one control. The panel showed the choice as a lone row
- * styled like the list rows in the window behind it, which read as a list of one rather than as a
- * decision already made, and the difference between the two answers was carried by nothing but the
- * words in it: "New instance" against a guid. So the first question is a two-way control where both
+ * Those are two questions, so they are two controls. The first is a two-way control where both
  * answers are readable at rest, and the second is the window, which only the second answer has.
  *
  * The mode is derived from whether a guid is set rather than held, so there is no state where you

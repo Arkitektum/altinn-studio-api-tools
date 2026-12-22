@@ -4,7 +4,7 @@ import { upsertValidation } from "./lib/validations";
 import type { LogEntry, LogResult, ValidationView } from "./types";
 
 /** How many runs are kept. Older ones fall off the end rather than filling the sidebar. */
-const HISTORY_LIMIT = 25;
+export const HISTORY_LIMIT = 25;
 
 export interface RunLog {
     /** Every request made this session, newest first. */

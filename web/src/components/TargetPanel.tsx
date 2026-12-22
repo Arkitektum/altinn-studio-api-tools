@@ -124,10 +124,9 @@ export function TargetPanel({
 
             {/*
              * Two buttons deliberately absent. Reading the app is two requests that create
-             * nothing, so it happens on its own and the header badge reports it; the only
-             * affordance left is a retry, and only when one failed. A link to the app root is
-             * gone because Altinn instantiates from it, so it left an empty instance behind
-             * every time, and both the run log entry and the instance listing open a real one.
+             * nothing, so it happens on its own and the header badge reports it, with a retry
+             * only when one failed. And there is no link to the app root, because Altinn
+             * instantiates from it and would leave an empty instance behind every time.
              */}
             {probing && (
                 <p className="field__hint">

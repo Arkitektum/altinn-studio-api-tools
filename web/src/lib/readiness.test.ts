@@ -7,13 +7,12 @@ const ready = {
     org: "dibk",
     app: "et-v4",
     party: "510001",
-    instance: "99d0632c",
-    dataElement: "0f1e2d3c"
+    instance: "99d0632c"
 };
 
 describe("readiness", () => {
     it("has nothing to say when everything is filled in", () => {
-        assert.deepEqual(readiness(ready), { target: null, instances: null, requests: null, compare: null, process: null });
+        assert.deepEqual(readiness(ready), { target: null, instances: null, requests: null, process: null });
     });
 
     /*
@@ -22,10 +21,10 @@ describe("readiness", () => {
      * be asking for something different at the same time.
      */
     it("names the first thing missing, not the last", () => {
-        const none = readiness({ ...ready, hasToken: false, org: "", app: "", party: "", instance: "", dataElement: "" });
+        const none = readiness({ ...ready, hasToken: false, org: "", app: "", party: "", instance: "" });
         assert.equal(none.target, "Needs a test user.");
         assert.equal(none.instances, "Needs a test user.");
-        assert.equal(none.compare, "Needs a test user.");
+        assert.equal(none.process, "Needs a test user.");
     });
 
     it("asks for an application once there is a token", () => {
@@ -44,13 +43,6 @@ describe("readiness", () => {
     it("asks for an instance for everything that describes one", () => {
         const noInstance = readiness({ ...ready, instance: "" });
         assert.equal(noInstance.process, "Needs an instance.");
-        assert.equal(noInstance.compare, "Needs an instance.");
         assert.equal(noInstance.instances, null, "the panel you choose one in is ready");
-    });
-
-    it("asks for a data element only for the comparison", () => {
-        const noElement = readiness({ ...ready, dataElement: "" });
-        assert.equal(noElement.compare, "Needs a data element.");
-        assert.equal(noElement.process, null);
     });
 });

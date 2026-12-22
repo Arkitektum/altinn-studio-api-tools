@@ -633,8 +633,8 @@ describe("App", () => {
 
     /*
      * The probe is scheduled on a debounce and answers after a round trip, so the payload it closed
-     * over is two moments old by the time it writes the app's content types into it. It used to
-     * write that payload back out, taking whatever had been typed meanwhile with it.
+     * over is two moments old by the time it writes the app's content types into it. Writing
+     * that payload back out would take whatever had been typed meanwhile with it.
      */
     it("keeps what was typed while the probe was in flight", async (t) => {
         seed({ org: "dibk", app: "et-v4", dataElements: [{ dataType: "ET", content: "the seeded payload" }] });
@@ -1133,10 +1133,10 @@ describe("App", () => {
 
     /*
      * The rail says what the payload holds and what the service made of it, and the payload panel
-     * lists the documents from the same report. That is why the report is in the cache: it was the
-     * hook's own state, and a second caller got its own empty copy, so the rail would have gone on
-     * saying "not run" however many times the button had been pressed. Only a test with both on
-     * screen can see that, which is why this one is here rather than beside `requestChain`.
+     * lists the documents from the same report. That is why the report is in the cache: as the hook's
+     * own state, a second caller would get its own empty copy, and the rail would say "not run"
+     * however many times the button was pressed. Only a test with both on screen can see that, which
+     * is why this one is here rather than beside `requestChain`.
      */
     it("says on the rail what the prevalidation answered", async (t) => {
         seed({ org: "dibk", app: "et-v4", partyId: "510001", dataElements: [{ dataType: "ET", content: "<ettrinn />" }] });
@@ -1701,8 +1701,7 @@ describe("App", () => {
     });
 
     /*
-     * A refused move is an answer rather than a thrown request, so the panel has to say it itself. It
-     * used to stop spinning and show nothing, with the reason only in the run log.
+     * A refused move is an answer rather than a thrown request, so the panel has to say it itself.
      */
     it("says why the app refused a move, until a move goes through", async (t) => {
         seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });

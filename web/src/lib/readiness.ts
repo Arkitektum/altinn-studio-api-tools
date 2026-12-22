@@ -7,8 +7,6 @@ export interface ReadinessInputs {
     party: string;
     /** An instance is selected, which everything in the Inspect column is about. */
     instance: string;
-    /** A data element is selected, which is the thing a comparison is about. */
-    dataElement: string;
 }
 
 /**
@@ -29,8 +27,6 @@ export interface Readiness {
     instances: string | null;
     /** Payload, the post button and the data element reads. */
     requests: string | null;
-    /** The stored xml against the xml as written. */
-    compare: string | null;
     /** Where the instance stands, and the button that moves it on. */
     process: string | null;
 }
@@ -45,7 +41,6 @@ export function readiness(inputs: ReadinessInputs): Readiness {
         target: noToken,
         instances: noParty,
         requests: noApp,
-        compare: noInstance ?? (inputs.dataElement ? null : "Needs a data element."),
         process: noInstance
     };
 }

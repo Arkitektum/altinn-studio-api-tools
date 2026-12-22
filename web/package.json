@@ -8,7 +8,7 @@
         "build": "tsc -b && vite build",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
-        "test": "tsx --test src/**/*.test.ts src/**/*.test.tsx"
+        "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
     },
     "devDependencies": {
         "@types/jsdom": "^30.0.0",

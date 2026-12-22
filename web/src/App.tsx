@@ -535,7 +535,6 @@ export function App() {
         if (!advance.isPending) advance.reset();
     };
 
-    // Panels you cannot use yet are left out rather than shown dead.
     /*
      * What the rail says about the payload and the prevalidation, which the payload panel also
      * shows in full. Reading it twice costs nothing: the report lives in the cache and the request
@@ -562,8 +561,7 @@ export function App() {
         org,
         app,
         party: instanceOwnerPartyId,
-        instance: instanceGuid,
-        dataElement: dataGuid
+        instance: instanceGuid
     });
 
     return (

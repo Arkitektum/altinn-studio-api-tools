@@ -77,7 +77,7 @@ export function ValidationPanel() {
             {validations.length === 0 && (
                 <div className="log-empty">
                     <strong>Nothing validated yet</strong>
-                    Posting validates the instance automatically, and the two validate buttons below do it on demand. The latest result for the
+                    Posting to an instance or selecting one validates it, and picking a data element validates that. The latest result for the
                     instance and for each data element is kept here.
                 </div>
             )}
@@ -132,10 +132,8 @@ export function ValidationPanel() {
 /**
  * The issues of one result, worst first, under a line naming each severity.
  *
- * They were folded by severity before, one collapsible block per group. That put a block inside a
- * block: a result already coloured by its worst severity, holding a red group and an amber group,
- * and holding nothing but two badges whenever both were shut. A run of cards under a plain line
- * says the same thing without the boxes, and one fold, the result's own, is enough.
+ * A plain line rather than a fold per severity, which would put a block inside a block: the result
+ * is already coloured by its worst severity, and its own fold is enough.
  */
 function Groups({ issues }: { issues: LogIssue[] }) {
     return (
