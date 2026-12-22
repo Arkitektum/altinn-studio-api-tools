@@ -238,6 +238,24 @@ describe("App", () => {
      * Every panel is on screen from the first render, and the ones you cannot use yet say what they
      * are waiting for. The order the tool works in is then visible on the page.
      */
+    it("does not take a token valid for longer than a timer can wait as expired", async (t) => {
+        const lasting = { ...token, expiresAt: new Date(Date.now() + 30 * 24 * 3_600_000).toISOString() };
+        const { app } = await mount(t, { ...boot, "GET /api/tokens": [lasting] });
+        await app.wait(50);
+
+        assert.equal(waitingPanels(app).includes("Target"), false);
+        assert.equal(findByText(app, "#panel-test-user button", "Renew").classList.contains("btn--primary"), false);
+    });
+
+    it("takes the token as expired when it expires while the tool is open", async (t) => {
+        const ending = { ...token, expiresAt: new Date(Date.now() + 500).toISOString() };
+        const { app } = await mount(t, { ...boot, "GET /api/tokens": [ending] });
+        assert.equal(waitingPanels(app).includes("Target"), false);
+
+        await app.wait(600);
+        assert.equal(waitingPanels(app).includes("Target"), true);
+    });
+
     it("shows every panel from the start, waiting where it cannot be used yet", async (t) => {
         const { app } = await mount(t, boot);
 

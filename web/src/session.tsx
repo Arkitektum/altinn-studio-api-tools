@@ -74,6 +74,9 @@ export type Target = Pick<Session, keyof TargetUrls | "tokenId" | "tokenUsable" 
 
 const SessionContext = createContext<Session | null>(null);
 
+/** The longest a browser timer can wait, about 24.8 days. A longer one fires at once. */
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+
 export function SessionProvider({ children }: { children: ReactNode }) {
     /*
      * What the server has to say for itself, asked once. Neither is keyed on anything the operator
@@ -113,10 +116,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const expiresAt = activeToken?.expiresAt ?? null;
     const [expired, setExpired] = useState(() => isExpired(expiresAt, Date.now()));
     useEffect(() => {
-        const remaining = expiresAt ? Date.parse(expiresAt) - Date.now() : NaN;
-        setExpired(isExpired(expiresAt, Date.now()));
-        if (!Number.isFinite(remaining) || remaining <= 0) return;
-        const timer = window.setTimeout(() => setExpired(true), remaining);
+        let timer: number | undefined;
+        /** Says whether it has expired by now, and looks again when it does, or after the longest wait there is. */
+        const look = () => {
+            const remaining = expiresAt ? Date.parse(expiresAt) - Date.now() : NaN;
+            setExpired(isExpired(expiresAt, Date.now()));
+            if (!Number.isFinite(remaining) || remaining <= 0) return;
+            timer = window.setTimeout(look, Math.min(remaining, LONGEST_TIMEOUT_MS));
+        };
+        look();
         return () => window.clearTimeout(timer);
     }, [expiresAt]);
 
