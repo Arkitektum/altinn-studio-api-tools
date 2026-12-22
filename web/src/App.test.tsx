@@ -1439,6 +1439,54 @@ describe("App", () => {
         assert.equal(railValue(app, "Data element"), "1 new to check");
     });
 
+    describe("a post that failed", () => {
+        /** The tool pointed at an instance holding one element, whose post answers `run` and leaves two there. */
+        async function post(t: TestContext, run: Record<string, unknown>) {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A, dataElements: [{ dataType: "ET", content: "<ettrinn />" }] });
+            const before = instanceRead(A, "FraFoer");
+            const after = { ...before, dataElements: [...before.dataElements, { ...before.dataElements[0]!, id: "stored", dataType: "FraPost" }] };
+            let ran = false;
+            const { app, stub } = await mount(t, {
+                ...boot,
+                "POST /api/runs": () => {
+                    ran = true;
+                    return { ok: false, mode: "existing", steps: [], instance: null, ...run };
+                },
+                "GET /api/instances": () => (ran ? after : before),
+                "GET /api/instances/validate": emptyValidation,
+                "GET /api/instances/data-element": elementRead,
+                "GET /api/instances/data-element/validate": emptyValidation
+            });
+            await app.wait(700);
+            assert.doesNotMatch(elementsListed(app), /FraPost/);
+            const askedBefore = stub.calls.length;
+            await click(app, find(app, "button.btn--fire"));
+            await app.wait(900);
+            return { app, calls: stub.calls.slice(askedBefore) };
+        }
+
+        it("shows what it stored, and lists the instances again, when it failed after reaching the instance", async (t) => {
+            const { app, calls } = await post(t, {
+                instanceOwnerPartyId: "510001",
+                instanceGuid: A,
+                failedAt: "Process could not be advanced (the data is still stored)."
+            });
+            assert.match(elementsListed(app), /FraPost/);
+            assert.equal(railValue(app, "Post"), "2 stored");
+            assert.ok(calls.includes("GET /api/instances/validate"), "the validation is asked again too");
+            assert.ok(calls.includes("GET /api/instances/active"), "and so is the listing");
+        });
+
+        it("reads nothing again when it never reached an instance", async (t) => {
+            const { calls } = await post(t, {
+                instanceOwnerPartyId: null,
+                instanceGuid: null,
+                failedAt: "Could not read the existing instance."
+            });
+            assert.deepEqual(calls, ["POST /api/runs"]);
+        });
+    });
+
     /*
      * A refused move is an answer rather than a thrown request, so the panel has to say it itself. It
      * used to stop spinning and show nothing, with the reason only in the run log.

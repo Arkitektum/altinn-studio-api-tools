@@ -29,6 +29,10 @@ const EMPTY_TYPES: AppDataType[] = [];
  * always shown them as one entry, and what Altinn stored is the thing you posted to see. A failure
  * in either follow-up must not mask a successful post, so each degrades to null with its own step
  * still in the log.
+ *
+ * A run that names an instance reached it, whether or not the run succeeded: it can store the data
+ * and then be refused the process move, or store one element and not the next. So the follow-up and
+ * the refreshes go by the instance, and only a run that never got to one goes without.
  */
 export function usePostRun(onAdvanced?: (outcome: AdvanceOutcome) => void) {
     const { tokenId, org, app, partyId, instanceGuid, setInstanceGuid } = useSession();
@@ -45,7 +49,7 @@ export function usePostRun(onAdvanced?: (outcome: AdvanceOutcome) => void) {
     async function followUp(payload: RunResult) {
         const party = payload.instanceOwnerPartyId;
         const guid = payload.instanceGuid;
-        if (!tokenId || !payload.ok || !party || !guid) return { instance: null, validation: null };
+        if (!tokenId || !party || !guid) return { instance: null, validation: null };
 
         const params = { tokenId, org, app, instanceOwnerPartyId: party, instanceGuid: guid };
         let instance: ReadInstanceResult | null = null;
@@ -53,7 +57,7 @@ export function usePostRun(onAdvanced?: (outcome: AdvanceOutcome) => void) {
         try {
             instance = await api.getInstance(params);
         } catch {
-            /* leave it null, the post itself still succeeded */
+            /* leave it null, the post has its own answer */
         }
         try {
             validation = await api.validateInstance(params);
@@ -123,7 +127,7 @@ export function usePostRun(onAdvanced?: (outcome: AdvanceOutcome) => void) {
             if (payload.instanceGuid) setInstanceGuid(payload.instanceGuid);
             // The post either made an instance or changed one, so what was listed is out of date.
             // Every listing of this app, since a post can change which party's list it turns up in.
-            if (payload.ok) void queryClient.invalidateQueries({ queryKey: queryKeys.allInstances(tokenId ?? "", org, app) });
+            if (payload.instanceGuid) void queryClient.invalidateQueries({ queryKey: queryKeys.allInstances(tokenId ?? "", org, app) });
         }
     });
 }
