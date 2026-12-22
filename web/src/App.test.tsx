@@ -869,6 +869,95 @@ describe("App", () => {
         assert.ok(stub.calls.includes("GET /api/instances"), "and the tool reads what it is now pointed at");
     });
 
+    describe("the instance list after an instance is gone from it", () => {
+        type State = "active" | "completed" | "deleted";
+        const row = (guid: string, state: State = "active") => ({
+            id: `510001/${guid}`,
+            instanceOwnerPartyId: "510001",
+            instanceGuid: guid,
+            lastChanged: null,
+            lastChangedBy: null,
+            state
+        });
+        const listing = (instances: ReturnType<typeof row>[]) => ({
+            ok: true,
+            steps: [],
+            failedAt: null,
+            instanceOwnerPartyId: "510001",
+            instances,
+            completedListed: null
+        });
+        const listed = (app: Rendered) =>
+            [...app.container.querySelectorAll("#panel-instances .picklist__item")].map((item) => item.getAttribute("title"));
+        const toggleCompleted = async (app: Rendered) => {
+            await click(app, find<HTMLInputElement>(app, "#panel-instances input[type='checkbox']"));
+            await app.wait(50);
+        };
+        /** Answers a delete the way the server does, by naming the instance it was about. */
+        const deleted = (url: URL) => ({ ok: true, steps: [], failedAt: null, instanceGuid: url.searchParams.get("instanceGuid") ?? "" });
+
+        it("does not bring a deleted instance back when Include completed is turned on or off", async (t) => {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001" });
+            const { app } = await mount(t, {
+                ...boot,
+                "GET /api/instances/active": (url) =>
+                    listing(url.searchParams.get("includeCompleted") === "true" ? [row(A), row(B), row("gone", "deleted")] : [row(A), row(B)]),
+                "DELETE /api/instances": deleted
+            });
+            await app.wait(700);
+            await openInstances(app);
+            await toggleCompleted(app);
+            assert.deepEqual(listed(app), [`510001/${A}`, `510001/${B}`, "510001/gone"]);
+
+            await click(app, find(app, `button[aria-label='Delete instance ${A}']`));
+            await click(app, findByText(app, "#panel-instances button", "Confirm delete"));
+            await app.wait(50);
+            assert.deepEqual(listed(app), [`510001/${B}`, "510001/gone"]);
+            await toggleCompleted(app);
+            assert.deepEqual(listed(app), [`510001/${B}`], "nor in the list that was not on screen");
+
+            await toggleCompleted(app);
+            await click(app, findByText(app, "#panel-instances button", "Clear 1 soft deleted"));
+            await click(app, findByText(app, "#panel-instances button", "Confirm, clears 1"));
+            await app.wait(50);
+            assert.deepEqual(listed(app), [`510001/${B}`]);
+        });
+
+        it("asks for the list again when the process moved, and not when the move was refused", async (t) => {
+            seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });
+            let allowed = false;
+            const { app, stub } = await mount(t, {
+                ...boot,
+                "GET /api/instances/active": () => listing(allowed ? [row(B)] : [row(A), row(B)]),
+                "GET /api/instances": instanceRead(A, "ET"),
+                "PUT /api/instances/process/next": () => ({
+                    ok: allowed,
+                    steps: [],
+                    failedAt: allowed ? null : "Refused.",
+                    instanceOwnerPartyId: "510001",
+                    instanceGuid: A,
+                    process: null
+                }),
+                "GET /api/instances/validate": emptyValidation,
+                "GET /api/instances/data-element": elementRead,
+                "GET /api/instances/data-element/validate": emptyValidation
+            });
+            await app.wait(700);
+            const listings = () => stub.calls.filter((made) => made === "GET /api/instances/active").length;
+            assert.equal(listings(), 1);
+
+            await click(app, find(app, "#panel-process .btn--put"));
+            await app.wait(100);
+            assert.equal(listings(), 1, "a refused move leaves the instance where it was");
+
+            allowed = true;
+            await click(app, find(app, "#panel-process .btn--put"));
+            await app.wait(100);
+            assert.equal(listings(), 2);
+            assert.match(instancePicked(app), /not in the active list/);
+        });
+    });
+
     /*
      * Everything below the instance describes that instance, so pointing the tool at another one
      * has to drop all of it together. Stale is more misleading than absent.

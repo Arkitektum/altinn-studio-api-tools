@@ -498,13 +498,16 @@ export function App() {
                 read,
                 before,
                 guid: params.instanceGuid,
-                key: queryKeys.instance(params.tokenId, org, app, instanceOwnerPartyId, instanceGuid)
+                key: queryKeys.instance(params.tokenId, org, app, instanceOwnerPartyId, instanceGuid),
+                listings: queryKeys.allInstances(params.tokenId, org, app)
             };
         },
         // A move that fails says nothing about the data elements, so the last one's outcome goes rather than looking like this one's.
         onMutate: () => setAdvanceOutcome(null),
-        onSuccess: ({ result, read, before, guid, key }) => {
+        onSuccess: ({ result, read, before, guid, key, listings }) => {
             if (result.ok && read?.ok) setAdvanceOutcome(buildOutcome(guid, before, read));
+            // A move out of the last task ends the instance, which takes it off the active list.
+            if (result.ok) void queryClient.invalidateQueries({ queryKey: listings });
             /*
              * Nothing here has to preserve which data element was selected: that is a preference
              * read against the list, so one that survived the move stays and one that did not falls

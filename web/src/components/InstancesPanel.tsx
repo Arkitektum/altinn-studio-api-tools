@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { queryKeys } from "../queries";
+import { isInstanceListing, queryKeys } from "../queries";
 import { useRunLog } from "../runLog";
 import { softDeletedOf } from "../lib/instanceCleanup";
 import { logFromCleanup, logFromDelete, logFromInstances } from "../lib/logResults";
@@ -82,10 +82,9 @@ export function InstancesPanel({ notReady, id, elementCount, onSelect, onSelectT
      */
     const aimed = `${org}/${app}/${partyId}`;
     const settled = useSettled(aimed, SELECTION_DELAY_MS);
-    const key = queryKeys.instances(tokenId ?? "", org, app, partyId, includeCompleted);
 
     const listQuery = useQuery({
-        queryKey: key,
+        queryKey: queryKeys.instances(tokenId ?? "", org, app, partyId, includeCompleted),
         queryFn: async () => {
             const result = await api.listInstances({
                 tokenId: tokenId ?? "",
@@ -99,6 +98,17 @@ export function InstancesPanel({ notReady, id, elementCount, onSelect, onSelectT
         },
         enabled: tokenUsable && settled && Boolean(tokenId && org && app && partyId)
     });
+
+    /**
+     * Takes instances out of every listing held, not only the one on screen: turning Include
+     * completed on or off shows the other one as it was last answered, and the deleted ones would
+     * be back in it.
+     */
+    function dropFromListings(guids: ReadonlySet<string>) {
+        queryClient.setQueriesData<ListInstancesResult>({ predicate: ({ queryKey }) => isInstanceListing(queryKey) }, (current) =>
+            current ? { ...current, instances: current.instances.filter((held) => !guids.has(held.instanceGuid)) } : current
+        );
+    }
 
     /**
      * Removes an instance outright. Soft deletion is still on the api, which the docs cover, but not
@@ -122,9 +132,7 @@ export function InstancesPanel({ notReady, id, elementCount, onSelect, onSelectT
             if (!result.ok) return;
             // Taken out of the listing rather than asking for it again: a delete that succeeded is
             // the whole of what changed, and a deleted instance is not one to offer next.
-            queryClient.setQueryData<ListInstancesResult>(key, (current) =>
-                current ? { ...current, instances: current.instances.filter((held) => held.instanceGuid !== result.instanceGuid) } : current
-            );
+            dropFromListings(new Set([result.instanceGuid]));
             // Only when it was the one selected. Clearing otherwise would point the tool away from
             // an instance that is still there.
             if (instanceGuid === result.instanceGuid) onSelect(null);
@@ -169,9 +177,7 @@ export function InstancesPanel({ notReady, id, elementCount, onSelect, onSelectT
             const cleared = new Set(results.filter((result) => result.ok).map((result) => result.instanceGuid));
             if (cleared.size === 0) return;
             // The ones that refused stay listed, since they are still there to try again on.
-            queryClient.setQueryData<ListInstancesResult>(key, (current) =>
-                current ? { ...current, instances: current.instances.filter((held) => !cleared.has(held.instanceGuid)) } : current
-            );
+            dropFromListings(cleared);
             if (cleared.has(instanceGuid)) onSelect(null);
         }
     });

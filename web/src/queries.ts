@@ -148,3 +148,11 @@ export const queryKeys = {
     compare: (tokenId: string, org: string, app: string, party: string, guid: string, dataGuid: string, changedAt: string | null, written: string) =>
         ["app", tokenId, org, app, "instance", party, guid, "data", dataGuid, changedAt, "compare", written] as const
 };
+
+/**
+ * Whether a key is a listing of instances, whoever asked, for whichever party, and with or without
+ * the completed ones. An instance that is gone is gone from all of them.
+ */
+export function isInstanceListing(key: readonly unknown[]): boolean {
+    return key[0] === "app" && key[4] === "instances";
+}
