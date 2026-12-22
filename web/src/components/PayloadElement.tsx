@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useAppRead } from "../reads";
 import { useSession } from "../session";
+import { contentBytes } from "../lib/formats";
 import { contentTypeOptions, preferredContentType } from "../lib/contentType";
 import { dataTypeKindOf, groupDataTypes } from "../lib/dataTypeGroups";
 import { exampleOptionsFor } from "../lib/exampleOptions";
@@ -38,8 +39,7 @@ function describeDataType(dataType: AppDataType): string {
 function describeContent(element: DataElementInput): { size: string; source?: string } {
     if (!element.content) return { size: "no content" };
     if (element.encoding === "base64") {
-        const bytes = Math.ceil((element.content.length * 3) / 4);
-        return { size: `${bytes.toLocaleString("nb")} bytes`, source: element.filename };
+        return { size: `${contentBytes(element).toLocaleString("nb")} bytes`, source: element.filename };
     }
     return {
         size: `${element.content.length.toLocaleString("nb")} characters`,
@@ -128,7 +128,7 @@ export function PayloadElement({ index, element, onPatch, onRemove, canRemove, s
     const note = element.content ? (
         <>
             {element.encoding === "base64"
-                ? `${Math.ceil((element.content.length * 3) / 4).toLocaleString("nb")} bytes`
+                ? `${contentBytes(element).toLocaleString("nb")} bytes`
                 : `${element.content.length.toLocaleString("nb")} characters`}
             {element.exampleName ? (
                 <>

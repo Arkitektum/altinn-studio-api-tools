@@ -1,3 +1,4 @@
+import { contentBytes } from "./formats";
 import { partitionDifferences } from "./differences";
 import { processLabel, severityLabel } from "./format";
 import { advancedLabel } from "./processAction";
@@ -205,7 +206,7 @@ export function logFromDataElement(result: ReadDataElementResult): LogResult {
                 ? [
                       {
                           label: "Bytes",
-                          value: String(Math.ceil(((result.content?.length ?? 0) * 3) / 4))
+                          value: String(contentBytes({ content: result.content ?? "", encoding: "base64" }))
                       }
                   ]
                 : [])

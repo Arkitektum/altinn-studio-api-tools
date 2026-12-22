@@ -42,7 +42,7 @@ describe("heldElement", () => {
 
     it("counts base64 as what it stands for, not how long it is written", () => {
         const held = heldElement("0f1e2d3c", { ...read, encoding: "base64", content: "AAAAAA==" }, summary);
-        assert.equal(held?.size, 6);
+        assert.equal(held?.size, 4);
     });
 
     /*

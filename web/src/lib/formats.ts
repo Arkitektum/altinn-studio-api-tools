@@ -1,3 +1,5 @@
+import type { ExampleEncoding } from "../types";
+
 /**
  * Extension per content type, for naming a downloaded data element and for recognising a file
  * picked off disk. Only the formats the example data covers, since those are the ones the apps
@@ -71,6 +73,16 @@ export function contentTypeForFilename(filename: string): string {
  */
 export function bytesFromBase64(base64: string): Uint8Array<ArrayBuffer> {
     return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+/** How many bytes content is once it is sent or saved, rather than how long it is written. */
+export function contentBytes({ content, encoding }: { content: string; encoding?: ExampleEncoding }): number {
+    if (encoding === "base64") {
+        // Four base64 characters carry three bytes, less whatever the padding stands in for.
+        const padding = content.endsWith("==") ? 2 : content.endsWith("=") ? 1 : 0;
+        return Math.max(0, Math.floor((content.length * 3) / 4) - padding);
+    }
+    return new TextEncoder().encode(content).length;
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { base64FromBytes, bytesFromBase64, contentTypeForFilename, extensionFor, extensionOf } from "./formats";
+import { base64FromBytes, bytesFromBase64, contentBytes, contentTypeForFilename, extensionFor, extensionOf } from "./formats";
 
 describe("extensionFor", () => {
     it("names the formats the example data covers", () => {
@@ -62,5 +62,20 @@ describe("base64 round trip", () => {
         const encoded = base64FromBytes(bytes);
         assert.equal(encoded, Buffer.from(bytes).toString("base64"));
         assert.deepEqual([...bytesFromBase64(encoded)], [...bytes]);
+    });
+});
+
+describe("contentBytes", () => {
+    it("counts what base64 stands for, not what it is written as", () => {
+        // "AAAA" is four characters and three bytes.
+        assert.equal(contentBytes({ content: "AAAA", encoding: "base64" }), 3);
+        assert.equal(contentBytes({ content: "AAAAAA==", encoding: "base64" }), 4);
+        assert.equal(contentBytes({ content: "AAAAAAA=", encoding: "base64" }), 5);
+        assert.equal(contentBytes({ content: "", encoding: "base64" }), 0);
+    });
+
+    it("counts text as utf-8, since a Norwegian vowel is two bytes and one character", () => {
+        assert.equal(contentBytes({ content: "abc" }), 3);
+        assert.equal(contentBytes({ content: "dørmmehuset" }), 12);
     });
 });

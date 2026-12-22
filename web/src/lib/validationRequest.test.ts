@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildValidationRequest, contentBytes, sameSubmission, submitterFor } from "./validationRequest";
+import { buildValidationRequest, sameSubmission, submitterFor } from "./validationRequest";
 import type { AppDataType, AppParty, ApplicationMetadata, DataElementInput, PublicToken } from "../types";
 
 const dataTypes: AppDataType[] = [
@@ -41,19 +41,6 @@ describe("submitterFor", () => {
     it("falls back to the token's claim, and is empty when nothing knows", () => {
         assert.equal(submitterFor(parties, "999", token), "01899699552");
         assert.equal(submitterFor([], "510001", null), "");
-    });
-});
-
-describe("contentBytes", () => {
-    it("counts what base64 stands for, not what it is written as", () => {
-        // "AAAA" is four characters and three bytes.
-        assert.equal(contentBytes({ dataType: "v", content: "AAAA", encoding: "base64" }), 3);
-        assert.equal(contentBytes({ dataType: "v", content: "AAAAAA==", encoding: "base64" }), 4);
-    });
-
-    it("counts text as utf-8, since a Norwegian vowel is two bytes and one character", () => {
-        assert.equal(contentBytes({ dataType: "ET", content: "abc" }), 3);
-        assert.equal(contentBytes({ dataType: "ET", content: "dørmmehuset" }), 12);
     });
 });
 

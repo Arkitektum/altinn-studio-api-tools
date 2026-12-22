@@ -1449,6 +1449,19 @@ describe("App", () => {
      * An open element says how much it holds once, under the editor, and what its data type is once, in the select. The
      * bar under it only carries those while it is collapsed, or empty, which is a warning either way.
      */
+    it("says a file's own size, not one rounded up to whole base64 groups", async (t) => {
+        seed({
+            org: "dibk",
+            app: "et-v4",
+            partyId: "510001",
+            dataElements: [{ dataType: "Vedlegg", content: "AAAAAA==", encoding: "base64", filename: "plan.pdf" }]
+        });
+        const { app } = await mount(t, boot);
+        await app.wait(700);
+        const sizes = () => (find(app, "#panel-payload").textContent ?? "").match(/\d+ bytes/g);
+        assert.deepEqual([...new Set(sizes())], ["4 bytes"]);
+    });
+
     it("says the size and the data type of a payload element once", async (t) => {
         seed({ org: "dibk", app: "et-v4", partyId: "510001", dataElements: [{ dataType: "ET", content: "<ettrinn />" }] });
         const { app } = await mount(t, boot);

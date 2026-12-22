@@ -1,4 +1,5 @@
 import { suggestedFilename } from "./download";
+import { contentBytes } from "./formats";
 import type { DataElementSummary, FetchedDataElement, ReadDataElementResult } from "../types";
 
 /**
@@ -23,6 +24,6 @@ export function heldElement(dataGuid: string, read: ReadDataElementResult, summa
         contentType: read.contentType,
         encoding: read.encoding,
         content: read.content,
-        size: read.encoding === "base64" ? Math.ceil((read.content.length * 3) / 4) : new Blob([read.content]).size
+        size: contentBytes({ content: read.content, encoding: read.encoding })
     };
 }

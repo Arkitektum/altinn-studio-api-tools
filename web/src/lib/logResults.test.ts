@@ -199,9 +199,9 @@ describe("logFromDataElement", () => {
     };
 
     it("reports the decoded byte count for base64 content", () => {
-        // Four base64 characters carry three bytes, which is worth saying out loud.
-        const rows = logFromDataElement({ ...read, encoding: "base64", content: "AAAAAAAA", contentType: "image/png" }).rows;
-        assert.equal(rows.find((row) => row.label === "Bytes")?.value, "6");
+        // Eight base64 characters carry six bytes, and two fewer for the padding they end in.
+        const rows = logFromDataElement({ ...read, encoding: "base64", content: "AAAAAA==", contentType: "image/png" }).rows;
+        assert.equal(rows.find((row) => row.label === "Bytes")?.value, "4");
     });
 
     it("leaves the byte count out for text, and for a read that failed", () => {

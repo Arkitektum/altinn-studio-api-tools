@@ -1,4 +1,5 @@
 import { dataTypeKindOf } from "./dataTypeGroups";
+import { contentBytes } from "./formats";
 import { identityFor } from "./identity";
 import type { AppDataType, AppParty, ApplicationMetadata, DataElementInput, PublicToken, ValidationReportRequest } from "../types";
 
@@ -14,16 +15,6 @@ import type { AppDataType, AppParty, ApplicationMetadata, DataElementInput, Publ
  * organisation number of the party the instance is for, falling back to the person number when
  * the party is a person. And a subform's `formName` is its Altinn data type id.
  */
-
-/** Bytes on the wire, which is what the service is told about an attachment. */
-export function contentBytes(element: DataElementInput): number {
-    if (element.encoding === "base64") {
-        // Four base64 characters carry three bytes, less whatever the padding stands in for.
-        const padding = element.content.endsWith("==") ? 2 : element.content.endsWith("=") ? 1 : 0;
-        return Math.max(0, Math.floor((element.content.length * 3) / 4) - padding);
-    }
-    return new TextEncoder().encode(element.content).length;
-}
 
 /**
  * The number of the party being submitted for. Empty when the app has not been read for its
