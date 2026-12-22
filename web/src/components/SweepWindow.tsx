@@ -126,7 +126,8 @@ export function SweepWindow({ onClose }: SweepWindowProps) {
                 <div className="notice notice--warn">Needs a usable token and a party. Both are set at the top of the column behind this window.</div>
             )}
 
-            {!running && !state?.finishedAt && ready && (
+            {/* Before every sweep, not only the first: it is what the button beside the title starts with. */}
+            {!running && ready && (
                 <label className="check">
                     <input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
                     <span className="check__body">

@@ -1751,6 +1751,48 @@ describe("App", () => {
      * first bytes as well as its content type, since an attachment can be stored as octet-stream. Anything else that
      * is not text still says so.
      */
+    it("offers to keep the instances before every sweep, and not during one", async (t) => {
+        seed({ org: "dibk", app: "et-v4", partyId: "510001", instanceGuid: A });
+        const idle = {
+            running: false,
+            startedAt: null,
+            finishedAt: null,
+            progress: { done: 0, total: 0, at: null },
+            rows: [],
+            skipped: [],
+            error: null
+        };
+        const finished = { ...idle, startedAt: "2026-12-22T10:00:00Z", finishedAt: "2026-12-22T10:01:00Z" };
+        const asked: unknown[] = [];
+        const { app } = await mount(t, {
+            ...boot,
+            "GET /api/instances": instanceRead(A, "ET"),
+            "GET /api/instances/validate": emptyValidation,
+            "GET /api/instances/data-element": elementRead,
+            "GET /api/instances/data-element/validate": emptyValidation,
+            "GET /api/sweep": finished,
+            "POST /api/sweep": (_url, body) => {
+                asked.push((body as { keep: boolean }).keep);
+                return { ...idle, running: true, startedAt: "2026-12-22T10:02:00Z" };
+            },
+            "DELETE /api/sweep": finished
+        });
+        await app.wait(700);
+        await click(app, findByText(app, "#panel-data-element button", "Sweep"));
+        await app.wait(50);
+        const keep = () => app.container.querySelector<HTMLInputElement>("dialog input[type='checkbox']");
+
+        assert.equal(keep()?.checked, false, "a sweep has finished, and the next one can still be told to keep them");
+        await click(app, keep()!);
+        await click(app, findByText(app, "dialog button", "Sweep again"));
+        assert.deepEqual(asked, [true]);
+        assert.equal(keep() === null, true, "too late to choose for the one that is running");
+
+        await click(app, findByText(app, "dialog button", "Cancel"));
+        await app.wait(50);
+        assert.equal(keep()?.checked, true, "and what the next one will do is on screen");
+    });
+
     describe("Show content on a data element", () => {
         const routesFor = (contentType: string, content: string): Routes => ({
             ...boot,
