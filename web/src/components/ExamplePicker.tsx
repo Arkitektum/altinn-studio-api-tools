@@ -85,6 +85,8 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const autoLoaded = useRef(false);
+    /** The load whose answer is still wanted: the last one asked for, and none once the picker is gone. */
+    const wanted = useRef<object | null>(null);
 
     const first = options[0];
 
@@ -92,6 +94,8 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
         async (name: string) => {
             const option = options.find((entry) => entry.name === name);
             if (!option) return;
+            const request = {};
+            wanted.current = request;
             setBusy(true);
             setError(null);
             try {
@@ -102,12 +106,14 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
                     org,
                     app
                 });
+                // The data type may have been changed meanwhile, and this file belongs to the old one.
+                if (wanted.current !== request) return;
                 setSelected(name);
                 onLoad(file, option);
             } catch (caught) {
-                setError(caught instanceof ApiError ? caught.message : String(caught));
+                if (wanted.current === request) setError(caught instanceof ApiError ? caught.message : String(caught));
             } finally {
-                setBusy(false);
+                if (wanted.current === request) setBusy(false);
             }
         },
         [options, onLoad, org, app]
@@ -122,6 +128,15 @@ export function ExamplePicker({ dataType, options, hasContent, autoLoad, onLoad 
         void load(first.name);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [first?.name]);
+
+    useEffect(
+        () => () => {
+            wanted.current = null;
+            // StrictMode takes the picker down and up again in development, and the load dropped here is then made again.
+            autoLoaded.current = false;
+        },
+        []
+    );
 
     if (!dataType) {
         return <p className="field__hint">Pick a data type to see its example files.</p>;

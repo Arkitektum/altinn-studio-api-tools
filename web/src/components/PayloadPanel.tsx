@@ -1,7 +1,8 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useAppRead } from "../reads";
 import { useSession } from "../session";
 import { groupDataTypes, groupedDataTypeIds } from "../lib/dataTypeGroups";
+import { fitKeys, withoutKey } from "../lib/elementKeys";
 import { Icon } from "./Icon";
 import { PayloadElement } from "./PayloadElement";
 import { Panel } from "./Panel";
@@ -50,7 +51,20 @@ export function PayloadPanel({
     const metadata = appMetadata?.metadata ?? null;
     const dataTypes = metadata?.dataTypes ?? [];
 
-    function update(index: number, patch: Partial<DataElementInput>) {
+    const [elementKeys, setElementKeys] = useState(() => fitKeys({ keys: [], next: 0 }, dataElements.length));
+    // The list is also changed from outside, by loading a saved payload, so the keys follow its length.
+    if (elementKeys.keys.length !== dataElements.length) setElementKeys(fitKeys(elementKeys, dataElements.length));
+
+    /** The keys as they are now, for an answer to a request made before the list changed. */
+    const currentKeys = useRef(elementKeys.keys);
+    useEffect(() => {
+        currentKeys.current = elementKeys.keys;
+    }, [elementKeys]);
+
+    /** Changes the element with this key, wherever in the list it is by now. One that is gone is left alone. */
+    function update(key: number | undefined, patch: Partial<DataElementInput>) {
+        const index = currentKeys.current.findIndex((currentKey) => currentKey === key);
+        if (index === -1) return;
         onChange((current) => current.map((element, i) => (i === index ? { ...element, ...patch } : element)));
     }
 
@@ -71,6 +85,7 @@ export function PayloadPanel({
 
     function remove(index: number) {
         onChange((current) => current.filter((_, i) => i !== index));
+        setElementKeys((current) => withoutKey(current, index));
     }
 
     const allCollapsed = dataElements.length > 0 && dataElements.every((element) => element.collapsed);
@@ -112,10 +127,10 @@ export function PayloadPanel({
 
             {dataElements.map((element, index) => (
                 <PayloadElement
-                    key={index}
+                    key={elementKeys.keys[index]}
                     index={index}
                     element={element}
-                    onPatch={(patch) => update(index, patch)}
+                    onPatch={(patch) => update(elementKeys.keys[index], patch)}
                     onRemove={() => remove(index)}
                     canRemove={dataElements.length > 1}
                     suggestedDataTypes={suggestedDataTypes}

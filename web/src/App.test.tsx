@@ -2,6 +2,7 @@
 import { choose, click, find, findByText, render, stubFetch, type, type Rendered, type Routes } from "./testDom";
 import assert from "node:assert/strict";
 import { beforeEach, describe, it, type TestContext } from "node:test";
+import { Fragment, StrictMode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { makeQueryClient } from "./queries";
@@ -112,18 +113,21 @@ beforeEach(() => {
  * second: a test that fails before it can unmount would otherwise leave that timer running, and
  * node waits for it rather than reporting the failure.
  */
-async function mount(t: TestContext, routes: Routes) {
+async function mount(t: TestContext, routes: Routes, { strict = false } = {}) {
     const stub = stubFetch(routes);
     // Its own client, so the answers one test gave are not the answers the next one starts with.
     const client = makeQueryClient();
+    const Mode = strict ? StrictMode : Fragment;
     const app = await render(
-        <QueryClientProvider client={client}>
-            <SessionProvider>
-                <RunLogProvider>
-                    <App />
-                </RunLogProvider>
-            </SessionProvider>
-        </QueryClientProvider>
+        <Mode>
+            <QueryClientProvider client={client}>
+                <SessionProvider>
+                    <RunLogProvider>
+                        <App />
+                    </RunLogProvider>
+                </SessionProvider>
+            </QueryClientProvider>
+        </Mode>
     );
     t.after(async () => {
         await app.unmount();
@@ -445,6 +449,91 @@ describe("App", () => {
             await app.act(() => field.blur());
 
             assert.deepEqual([storedElements()[0]?.dataType, storedElements()[0]?.content], ["GFP", ""]);
+        });
+    });
+
+    /*
+     * The answer to an example load arrives after the element that asked may have changed data type,
+     * moved up the list or gone. It belongs to that element and data type, and to nothing else.
+     */
+    describe("an example that is still loading", () => {
+        const file = (name: string) => ({ ...etExample, name, label: name });
+        const slowRoutes: Routes = {
+            ...boot,
+            "GET /api/app/metadata": {
+                appUrl: "http://local.altinn.cloud:8000/dibk/et-v4",
+                metadata: {
+                    id: "dibk/et-v4",
+                    org: "dibk",
+                    mainFormDataType: "ET",
+                    dataTypes: [
+                        { id: "ET", maxCount: 2, allowedContentTypes: ["application/xml"], appLogic: { classRef: "x" } },
+                        { id: "GFP", maxCount: 1, allowedContentTypes: ["application/xml"], appLogic: { classRef: "y" } }
+                    ]
+                }
+            },
+            "GET /api/examples": {
+                dir: "/examples",
+                groups: [
+                    { kind: "form", key: "ET", files: [file("one.xml"), file("two.xml")] },
+                    { kind: "subform", key: "GFP", files: [file("gfp.xml")] }
+                ]
+            },
+            "GET /api/examples/file": async (url: URL) => {
+                const name = url.searchParams.get("name") ?? "";
+                await new Promise((resolve) => setTimeout(resolve, name === "gfp.xml" ? 10 : 150));
+                return { ...file(name), content: `<${name}/>` };
+            }
+        };
+        const stored = () => storedElements().map(({ dataType, content }) => [dataType, content]);
+        const pickers = (app: Rendered) => [...app.container.querySelectorAll<HTMLSelectElement>("select[aria-label^='Example data']")];
+        const removeFirst = (app: Rendered) => click(app, findByText(app, "#panel-payload button", "Remove"));
+
+        async function mountWith(t: TestContext, ...elements: DataElementInput[]) {
+            seed({ org: "dibk", app: "et-v4", dataElements: elements });
+            const { app } = await mount(t, slowRoutes);
+            return app;
+        }
+
+        it("does not land on a data type chosen after it", async (t) => {
+            const app = await mountWith(t, { dataType: "", content: "" });
+            await choose(app, find<HTMLSelectElement>(app, "#dataType-0"), "ET");
+            await choose(app, find<HTMLSelectElement>(app, "#dataType-0"), "GFP");
+            await app.wait(250);
+
+            assert.deepEqual(stored(), [["GFP", "<gfp.xml/>"]]);
+        });
+
+        it("lands on the element that asked when one before it is removed", async (t) => {
+            const app = await mountWith(t, { dataType: "ET", content: "<first/>" }, { dataType: "ET", content: "<second/>" });
+            const second = pickers(app)[1];
+            assert.ok(second);
+            await choose(app, second, "two.xml");
+            await removeFirst(app);
+            await app.wait(250);
+
+            assert.deepEqual(stored(), [["ET", "<two.xml/>"]]);
+            assert.equal(pickers(app)[0]?.value, "two.xml");
+        });
+
+        it("still loads the first example in StrictMode, which takes the picker down and up again", async (t) => {
+            seed({ org: "dibk", app: "et-v4", dataElements: [{ dataType: "", content: "" }] });
+            const { app } = await mount(t, slowRoutes, { strict: true });
+            await choose(app, find<HTMLSelectElement>(app, "#dataType-0"), "GFP");
+            await app.wait(250);
+
+            assert.deepEqual(stored(), [["GFP", "<gfp.xml/>"]]);
+        });
+
+        it("lands nowhere when the element that asked is removed", async (t) => {
+            const app = await mountWith(t, { dataType: "ET", content: "<first/>" }, { dataType: "ET", content: "<second/>" });
+            const first = pickers(app)[0];
+            assert.ok(first);
+            await choose(app, first, "one.xml");
+            await removeFirst(app);
+            await app.wait(250);
+
+            assert.deepEqual(stored(), [["ET", "<second/>"]]);
         });
     });
 

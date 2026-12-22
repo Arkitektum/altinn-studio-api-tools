@@ -150,7 +150,7 @@ export function PayloadElement({ index, element, onPatch, onRemove, canRemove, s
         "Load an example above, or paste XML/JSON."
     );
     return (
-        <div className="element" key={index}>
+        <div className="element">
             <div className="element__bar">
                 <button
                     type="button"
