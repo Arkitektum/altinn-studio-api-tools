@@ -23,7 +23,7 @@ export interface AltinnResponse {
     ok: boolean;
     status: number;
     statusText: string;
-    /** Parsed JSON when the response is JSON, otherwise the raw text (truncated). */
+    /** Parsed JSON when the response is JSON, otherwise the raw text, whole: some of it is JSON served as `text/plain`. */
     body: unknown;
     contentType: string | null;
     /** Raw bytes, only when the request asked for them. */
@@ -31,8 +31,6 @@ export interface AltinnResponse {
     /** The headers this request went out with, so a log entry can be replayed. Never the token. */
     requestHeaders: Record<string, string>;
 }
-
-const MAX_LOGGED_BODY = 200_000;
 
 /**
  * What goes in the log in place of the bearer token. The token itself never leaves the server,
@@ -153,7 +151,7 @@ export async function altinnFetch(request: AltinnRequest): Promise<AltinnRespons
     }
 
     const text = new TextDecoder().decode(content);
-    let body: unknown = text.length > MAX_LOGGED_BODY ? `${text.slice(0, MAX_LOGGED_BODY)}…[truncated]` : text;
+    let body: unknown = text;
     if (contentType?.includes("json") && text.trim()) {
         try {
             body = JSON.parse(text);

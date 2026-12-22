@@ -28,6 +28,14 @@ export interface RequestRecord {
     verbatim?: boolean;
 }
 
+/** The longest text response kept in the log. */
+const MAX_LOGGED_BODY = 200_000;
+
+/** A response body for the log, cut when it is a long text. The caller has the response itself, whole. */
+function loggable(body: unknown): unknown {
+    return typeof body === "string" && body.length > MAX_LOGGED_BODY ? `${body.slice(0, MAX_LOGGED_BODY)}…[truncated]` : body;
+}
+
 /**
  * Records each Altinn call as a step so the UI can show what happened, in order, with timings
  * and both bodies. Shared by the posting and the reading flows.
@@ -47,7 +55,7 @@ export class StepRecorder {
             ok: response.ok,
             durationMs: Math.round(performance.now() - startedAt),
             requestHeaders: response.requestHeaders,
-            response: response.body
+            response: loggable(response.body)
         };
         if (request?.preview !== undefined) {
             step.requestPreview = request.preview;

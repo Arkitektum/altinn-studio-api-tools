@@ -142,6 +142,20 @@ describe("compareStored with a schema", () => {
         assert.equal(result.diff?.differences[0]?.type, "date");
     });
 
+    it("reads a schema served as plain text whole, however long, and cuts it only in the log", async () => {
+        const long = JSON.stringify({ ...schema, description: "a".repeat(200_000) });
+        active = stubStorage((url) =>
+            url.includes("/api/jsonschema/")
+                ? { body: long, contentType: "text/plain; charset=utf-8" }
+                : { body: "<ettrinn><dato>2026-09-10</dato></ettrinn>", contentType: "application/xml" }
+        );
+
+        const result = await compareStored("test-token", { ...target, dataType: "ET", left: "<ettrinn><dato>2026-09-09</dato></ettrinn>" });
+
+        assert.equal(result.diff?.differences[0]?.type, "date");
+        assert.equal(result.steps[1]?.response, `${long.slice(0, 200_000)}…[truncated]`);
+    });
+
     it("still reports the differences when the schema will not load", async () => {
         // A schema that 404s costs the types, not the comparison.
         const stub = stubStorage((url) =>
