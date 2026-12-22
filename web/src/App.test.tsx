@@ -399,6 +399,56 @@ describe("App", () => {
     });
 
     /*
+     * The data type is typed by hand while the app has not answered for its metadata. Each keystroke
+     * is stored, so only the name the field was entered with can tell whether it was changed.
+     */
+    describe("the free-text data type field", () => {
+        const withoutMetadata: Routes = {
+            ...boot,
+            "GET /api/app/metadata": () => {
+                throw new Error("the app is down");
+            }
+        };
+
+        async function enter(t: TestContext) {
+            seed({
+                org: "dibk",
+                app: "et-v4",
+                dataElements: [{ dataType: "ET", content: "<ET>typed by hand</ET>", contentType: "application/xml" }]
+            });
+            const { app } = await mount(t, withoutMetadata);
+            const field = find<HTMLInputElement>(app, "input#dataType-0");
+            await app.act(() => field.focus());
+            return { app, field };
+        }
+
+        it("keeps the content when the field is left as it was", async (t) => {
+            const { app, field } = await enter(t);
+            await app.act(() => field.blur());
+
+            assert.deepEqual([storedElements()[0]?.dataType, storedElements()[0]?.content], ["ET", "<ET>typed by hand</ET>"]);
+        });
+
+        it("keeps the content when the name is changed and changed back", async (t) => {
+            const { app, field } = await enter(t);
+            await type(app, field, "E");
+            await type(app, field, "ET");
+            await app.act(() => field.blur());
+
+            assert.equal(storedElements()[0]?.content, "<ET>typed by hand</ET>");
+        });
+
+        it("clears the content, once the field is left, when the name was changed", async (t) => {
+            const { app, field } = await enter(t);
+            await type(app, field, "GFP");
+            assert.equal(storedElements()[0]?.content, "<ET>typed by hand</ET>");
+            await app.act(() => field.blur());
+
+            assert.deepEqual([storedElements()[0]?.dataType, storedElements()[0]?.content], ["GFP", ""]);
+        });
+    });
+
+    /*
      * A testmotor failure is shown on the picker whose data type it cost, not on every picker with
      * nothing to offer, which would include an attachment whose content type simply has no dummy.
      */

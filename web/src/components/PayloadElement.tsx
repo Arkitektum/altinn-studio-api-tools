@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAppRead } from "../reads";
 import { useSession } from "../session";
 import { contentTypeOptions, preferredContentType } from "../lib/contentType";
@@ -57,6 +57,9 @@ function describeContent(element: DataElementInput): { size: string; source?: st
 export function PayloadElement({ index, element, onPatch, onRemove, canRemove, suggestedDataTypes }: PayloadElementProps) {
     /** Its own, since one element failing to read off disk says nothing about the others. */
     const [fileError, setFileError] = useState<string | null>(null);
+
+    /** The data type the free-text field held when it was entered, which tells a changed name from one only visited. */
+    const enteredDataType = useRef(element.dataType);
 
     const { exampleGroups } = useSession();
     const { metadata: appMetadata } = useAppRead();
@@ -232,9 +235,15 @@ export function PayloadElement({ index, element, onPatch, onRemove, canRemove, s
                                     list={`dataTypeOptions-${index}`}
                                     value={element.dataType}
                                     onChange={(event) => onPatch({ dataType: event.target.value.trim() })}
+                                    onFocus={() => {
+                                        enteredDataType.current = element.dataType;
+                                    }}
                                     // Typed input settles on blur. Reacting per keystroke would clear the
                                     // content while the name is still half typed.
-                                    onBlur={(event) => changeDataType(event.target.value.trim())}
+                                    onBlur={(event) => {
+                                        const dataType = event.target.value.trim();
+                                        if (dataType !== enteredDataType.current) changeDataType(dataType);
+                                    }}
                                     placeholder="ET"
                                     autoComplete="off"
                                 />
