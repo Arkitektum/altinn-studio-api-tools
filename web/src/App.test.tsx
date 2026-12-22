@@ -1576,6 +1576,53 @@ describe("App", () => {
         });
     });
 
+    it("drops why the app refused a move once a Post run has made it", async (t) => {
+        seed({
+            org: "dibk",
+            app: "et-v4",
+            partyId: "510001",
+            instanceGuid: A,
+            advanceProcess: true,
+            dataElements: [{ dataType: "ET", content: "<ettrinn />" }]
+        });
+        const before = instanceRead(A, "ET");
+        const { app } = await mount(t, {
+            ...boot,
+            "PUT /api/instances/process/next": {
+                ok: false,
+                steps: [{ index: 1, name: "Next", method: "PUT", url: "http://local/x", status: 409, ok: false, durationMs: 1, error: "Not valid" }],
+                failedAt: "Refused.",
+                instanceOwnerPartyId: "510001",
+                instanceGuid: A,
+                process: null
+            },
+            "POST /api/runs": {
+                ok: true,
+                mode: "existing",
+                steps: [],
+                instanceOwnerPartyId: "510001",
+                instanceGuid: A,
+                instance: {},
+                failedAt: null,
+                advanced: { dataElements: before.dataElements, process: before.process }
+            },
+            "GET /api/instances": before,
+            "GET /api/instances/validate": emptyValidation,
+            "GET /api/instances/data-element": elementRead,
+            "GET /api/instances/data-element/validate": emptyValidation
+        });
+        await app.wait(700);
+
+        await click(app, find(app, "#panel-process .btn--put"));
+        await app.wait(100);
+        assert.match(find(app, "#panel-process .notice--bad").textContent ?? "", /Not valid/);
+
+        await click(app, find(app, "button.btn--fire"));
+        await app.wait(900);
+        assert.equal(app.container.querySelector("#panel-process .notice--bad")?.textContent ?? null, null);
+        assert.notEqual(app.container.querySelector("#panel-process .notice")?.textContent ?? null, null, "what the run's move did is shown");
+    });
+
     /*
      * A refused move is an answer rather than a thrown request, so the panel has to say it itself. It
      * used to stop spinning and show nothing, with the reason only in the run log.

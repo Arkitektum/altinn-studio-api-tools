@@ -526,6 +526,15 @@ export function App() {
         }
     });
 
+    /**
+     * A Post run moved the process, so what the move did is the outcome to show, and why the button's
+     * own last move was refused is no longer the answer. A move still on its way keeps its spinner.
+     */
+    const advancedByPost = (outcome: AdvanceOutcome) => {
+        setAdvanceOutcome(outcome);
+        if (!advance.isPending) advance.reset();
+    };
+
     // Panels you cannot use yet are left out rather than shown dead.
     /*
      * What the rail says about the payload and the prevalidation, which the payload panel also
@@ -699,7 +708,7 @@ export function App() {
                             language={language}
                             onLanguageChange={setLanguage}
                             prevalidation={prevalidationSummary}
-                            onAdvanced={setAdvanceOutcome}
+                            onAdvanced={advancedByPost}
                         />
 
                         <span className="group">Inspect</span>
