@@ -197,10 +197,13 @@ function orderFor(xml: string, tags: Tag[], child: string, fallback: string[]): 
     return fallback;
 }
 
-/** The indentation an existing sibling sits on, so an inserted line lands under it. */
+/**
+ * The line break and indentation an existing sibling sits on, so an inserted line lands under it.
+ * Nothing for a sibling with something before it on its line, whose neighbour goes on that line too.
+ */
 function indentOf(xml: string, element: Element): string {
-    const line = xml.lastIndexOf("\n", element.start);
-    return line === -1 ? "" : xml.slice(line, element.start);
+    const before = xml.slice(xml.lastIndexOf("\n", element.start) + 1, element.start);
+    return before.trim() === "" ? `\n${before}` : "";
 }
 
 /**

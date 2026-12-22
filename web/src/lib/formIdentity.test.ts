@@ -167,6 +167,30 @@ describe("injectIdentity", () => {
             assert.match(xml, /<navn>Sophie Salt &amp; Sons<\/navn>\n {4}<foedselsnummer>01899699552<\/foedselsnummer>\n {2}<\/ansvarligSoeker>/);
         });
 
+        it("goes on the same line as siblings that share one, without repeating them", () => {
+            const inline = [
+                `<ettrinn>`,
+                `  <ansvarligSoeker><partstype><kodeverdi>Foretak</kodeverdi></partstype><navn>NORDMANN</navn></ansvarligSoeker>`,
+                `</ettrinn>`
+            ];
+            assert.equal(
+                injectIdentity(inline.join("\n"), person, "ET").xml,
+                [
+                    inline[0],
+                    `  <ansvarligSoeker><partstype><kodeverdi>Privatperson</kodeverdi><kodebeskrivelse>Privatperson</kodebeskrivelse></partstype><foedselsnummer>01899699552</foedselsnummer><navn>Sophie Salt &amp; Sons</navn></ansvarligSoeker>`,
+                    inline[2]
+                ].join("\n")
+            );
+        });
+
+        it("goes in a form that is all on one line", () => {
+            const xml = `<ettrinn><ansvarligSoeker><partstype><kodeverdi>Foretak</kodeverdi></partstype><navn>NORDMANN</navn></ansvarligSoeker></ettrinn>`;
+            assert.match(
+                injectIdentity(xml, person, "ET").xml,
+                /^<ettrinn><ansvarligSoeker><partstype><kodeverdi>Privatperson<\/kodeverdi><kodebeskrivelse>Privatperson<\/kodebeskrivelse><\/partstype><foedselsnummer>01899699552<\/foedselsnummer><navn>/
+            );
+        });
+
         it("is not put in to hold nothing", () => {
             // A form that does not carry the field says something different from one that carries
             // it empty, and this is not the place to decide it should.
