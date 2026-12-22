@@ -207,10 +207,10 @@ export function PrevalidationPanel({ notReady, dataElements, onChange, language,
                                 rather than about what is attached to it:
                             </p>
                             <ul>
-                                {contentErrors.map((issue) => (
-                                    // The form is part of the key. Each form is asked about separately
-                                    // and the answers merged, so two of them can report the very same rule.
-                                    <li key={`${issue.fromForm}|${issue.rule}|${issue.reference}|${issue.message}`}>
+                                {contentErrors.map((issue, position) => (
+                                    // The position is part of the key, since one rule can find the same thing
+                                    // wrong in several places and nothing else need tell the findings apart.
+                                    <li key={`${issue.fromForm}|${issue.rule}|${issue.reference}|${position}`}>
                                         {/* The sentence leads, where a document's own name leads above: there is no
                                             element to add here, so what the rule says is the whole of the finding. */}
                                         {issue.message}

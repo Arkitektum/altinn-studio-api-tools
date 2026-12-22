@@ -1256,6 +1256,52 @@ describe("App", () => {
      * marked as partial, since the previous one described a payload that has since changed. Only a
      * run told nothing at all leaves the earlier report up, marked as such.
      */
+    it("lists every finding of a rule that found several, and only the new ones after the next run", async (t) => {
+        seed({ org: "dibk", app: "et-v4", partyId: "510001", dataElements: [{ dataType: "ET", content: "<ettrinn />" }] });
+        const finding = (message: string, row: number) => ({
+            rule: "4397.1",
+            reference: "Ettrinn.Eiendom.Adresse.Postnr",
+            message,
+            messagetype: "ERROR",
+            xpathField: `/ettrinn/eiendom[${row}]/postnr`
+        });
+        const answers = [
+            [finding("Postnummer mangler", 1), finding("Postnummer mangler", 2), finding("Postnummer mangler", 3)],
+            [finding("Postnummer er ugyldig", 1)]
+        ];
+        const logged: string[] = [];
+        const original = console.error;
+        console.error = (...parts: unknown[]) => void logged.push(parts.join(" "));
+        t.after(() => {
+            console.error = original;
+        });
+        let call = 0;
+        const { app } = await mount(t, {
+            ...boot,
+            "GET /api/config": { ...config, validationUrl: "http://localhost:6000/validate" },
+            "POST /api/validation-report": () => ({
+                ok: true,
+                steps: [],
+                failedAt: null,
+                refused: [],
+                report: { soknadtype: "ET", messages: answers[call++] }
+            })
+        });
+        await app.wait(700);
+        const places = async () => {
+            await click(app, findByText(app, "#panel-prevalidation button", "Prevalidate"));
+            await app.wait(50);
+            return [...app.container.querySelectorAll("#panel-prevalidation .notice li .notice__why")].map((line) => line.textContent);
+        };
+
+        assert.deepEqual(await places(), ["/ettrinn/eiendom[1]/postnr", "/ettrinn/eiendom[2]/postnr", "/ettrinn/eiendom[3]/postnr"]);
+        assert.deepEqual(await places(), ["/ettrinn/eiendom[1]/postnr"]);
+        assert.deepEqual(
+            logged.filter((line) => line.includes("same key")),
+            []
+        );
+    });
+
     it("shows a partial report in place of the previous one, and keeps the previous one only when nothing answered", async (t) => {
         seed({ org: "dibk", app: "et-v4", partyId: "510001", dataElements: [{ dataType: "ET", content: "<ettrinn />" }] });
         const finding = (rule: string) => ({ rule, reference: `Ettrinn.Vedlegg.${rule}`, message: `${rule} mangler`, messagetype: "ERROR" });
