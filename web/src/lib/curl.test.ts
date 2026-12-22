@@ -46,10 +46,10 @@ describe("toCurl", () => {
         assert.equal(command.includes(`'<ET navn="Ola'\\''s hus"/>'`), true);
     });
 
-    it("says so when the body was only summarised, instead of posting the summary", () => {
+    it("says so when the body was not logged as it was sent, instead of posting what was logged", () => {
         const command = toCurl(step({ requestPreview: "[12345 bytes, base64 encoded]", requestVerbatim: false }));
 
-        assert.equal(command.startsWith("# The body was logged as a summary"), true);
+        assert.equal(command.startsWith("# The log does not hold the body as it was sent"), true);
         assert.equal(command.includes("--data-binary @body"), true);
         assert.equal(command.includes("12345 bytes"), false);
     });

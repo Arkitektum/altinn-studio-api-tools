@@ -49,7 +49,7 @@ curl -i -X POST 'http://local.altinn.cloud:8000/dibk/et-v4/instances/510001/{gui
 
 The headers are the ones the request actually went out with, recorded as they were built, so a data element read carries its `accept: */*` and an upload its real content type. The bearer token is replaced with the literal `$TOKEN` at that point, which is why the browser can be given the headers at all: run `TOKEN=$(…)` first and the command works.
 
-Two kinds of step cannot be replayed as written, because their logged body is a summary and not the payload: a base64 attachment, which is logged as a byte count, and a multipart instantiation, which is mostly boundaries. Those commands come with a comment saying so and a `--data-binary @body` for you to fill in, rather than quietly posting the summary.
+Three kinds of step cannot be replayed as written, because their logged body is not the whole payload: a text over 4000 characters, which is cut there, a base64 attachment, which is logged as a byte count, and a multipart instantiation, which is mostly boundaries. Those commands come with a comment saying so and a `--data-binary @body` for you to fill in, rather than quietly posting what was logged.
 
 ## Reading a failure
 

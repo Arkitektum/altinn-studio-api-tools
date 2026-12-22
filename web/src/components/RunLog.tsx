@@ -216,9 +216,10 @@ function StepWindow({ step, onClose }: { step: RunStep; onClose: () => void }) {
             {step.requestPreview !== undefined && (
                 <>
                     {/* Said here rather than in the header, since it is about this body and only
-                        two kinds of step have one: a base64 upload and a multipart instantiation. */}
+                        three kinds of step have one: a long text, a base64 upload and a multipart
+                        instantiation. */}
                     {step.requestVerbatim === false && (
-                        <p className="field__hint">A summary of what was sent, not the bytes themselves, so it cannot be replayed as written.</p>
+                        <p className="field__hint">Cut short or summarised, not the whole of what was sent, so it cannot be replayed as written.</p>
                     )}
                     {/* The request went out as it is written, so its own content type names the
                         language. A multipart body says multipart, and is left uncoloured. */}

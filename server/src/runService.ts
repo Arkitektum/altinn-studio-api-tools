@@ -1,5 +1,5 @@
 import { altinnFetch } from "./altinnClient.js";
-import { StepRecorder, type RunStep } from "./stepRecorder.js";
+import { StepRecorder, type RequestRecord, type RunStep } from "./stepRecorder.js";
 import { buildMultipart, type MultipartPart } from "./multipart.js";
 import { appBaseUrl } from "./urls.js";
 import { advanceBody, taskTypeOf } from "./processAction.js";
@@ -80,13 +80,18 @@ function bodyOf(element: DataElementInput): string | Buffer {
     return element.encoding === "base64" ? Buffer.from(element.content, "base64") : element.content;
 }
 
-function preview(element: DataElementInput): string {
+/**
+ * The body for the log. Only a whole text body is one anyone can replay: base64 is logged as a byte
+ * count, since dumping it would bury the useful part of the log, and a long text is cut.
+ */
+function record(element: DataElementInput): RequestRecord {
     if (element.encoding === "base64") {
-        // Dumping base64 into the log would bury the useful part of it.
-        return `[${Buffer.from(element.content, "base64").length} bytes, base64 encoded]`;
+        return { preview: `[${Buffer.from(element.content, "base64").length} bytes, base64 encoded]`, verbatim: false };
     }
     const { content } = element;
-    return content.length > PREVIEW_LIMIT ? `${content.slice(0, PREVIEW_LIMIT)}…[truncated]` : content;
+    return content.length > PREVIEW_LIMIT
+        ? { preview: `${content.slice(0, PREVIEW_LIMIT)}…[truncated]`, verbatim: false }
+        : { preview: content, verbatim: true };
 }
 
 /** Instance ids look like "510001/99d0632c-...". Split into party id and guid. */
@@ -272,8 +277,7 @@ export async function postDataToApp(token: string, request: RunRequest): Promise
                         contentType,
                         headers
                     }),
-                // Base64 content is logged as a byte count, which is not a body anyone can replay.
-                { preview: preview(element), verbatim: element.encoding !== "base64" }
+                record(element)
             );
             if (!dataResponse.ok) {
                 return failed(recorder, mode, `Upload of data element "${element.dataType}" failed.`, at);

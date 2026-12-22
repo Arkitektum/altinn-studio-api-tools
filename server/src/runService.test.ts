@@ -488,6 +488,34 @@ describe("binary data elements", () => {
         assert.equal(step?.requestPreview, "[10 bytes, base64 encoded]");
     });
 
+    it("logs a long text body cut short, and says so, while sending all of it", async () => {
+        const stub = stubAltinn([
+            ["GET /api/v1/applicationmetadata", () => metadata(ET_FORM)],
+            ["GET /instances/", () => ({ json: { id: `510001/${GUID}`, data: [] } })],
+            ["POST /data", () => ({ status: 201, json: {} })]
+        ]);
+        active = stub;
+        const post = async (content: string) => {
+            const result = await postDataToApp("test-token", {
+                ...baseRequest,
+                mode: "existing",
+                instanceGuid: GUID,
+                dataElements: [{ dataType: "ET", content }]
+            });
+            return result.steps.find((step) => step.method === "POST");
+        };
+
+        const long = `<ET>${"a".repeat(4_000)}</ET>`;
+        const cut = await post(long);
+        assert.equal(cut?.requestPreview, `${long.slice(0, 4_000)}…[truncated]`);
+        assert.equal(cut?.requestVerbatim, false, "so the curl command does not pass it off as the payload");
+        assert.equal(stub.calls.find((call) => call.method === "POST")?.body, long);
+
+        const whole = await post("a".repeat(4_000));
+        assert.equal(whole?.requestPreview, "a".repeat(4_000));
+        assert.equal(whole?.requestVerbatim, true);
+    });
+
     it("uploads a file whose name a header cannot carry as it is, instead of failing the run", async () => {
         const stub = stubAltinn([
             ["GET applicationmetadata", () => metadata([{ id: "vedlegg", maxCount: 0 }])],

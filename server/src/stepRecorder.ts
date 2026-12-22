@@ -12,8 +12,8 @@ export interface RunStep {
     /** Headers the request went out with, token replaced. Absent on a step that made no request. */
     requestHeaders?: Record<string, string>;
     /**
-     * Whether requestPreview is the exact body that was sent. False for a summary, such as the
-     * byte count that stands in for base64 content, which cannot be replayed as written.
+     * Whether requestPreview is the exact body that was sent. False for a body cut short, and for a
+     * summary such as the byte count that stands in for base64 content. Neither can be replayed as written.
      */
     requestVerbatim?: boolean;
     response?: unknown;

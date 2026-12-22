@@ -15,9 +15,9 @@ const TOKEN_HEADER_VALUE = "Bearer $TOKEN";
  * Turns a logged step into a curl command, for handing a surprising request to someone else.
  *
  * The authorization header carries the `$TOKEN` placeholder the server logged rather than a real
- * token, so the command is a `TOKEN=…` away from running. A step whose body was logged as a
- * summary rather than verbatim, such as base64 content or an assembled multipart body, says so in
- * a comment instead of pretending the summary is the payload.
+ * token, so the command is a `TOKEN=…` away from running. A step whose body was not logged as it was
+ * sent, such as a long text cut short, base64 content or an assembled multipart body, says so in a
+ * comment instead of pretending what was logged is the payload.
  */
 export function toCurl(step: RunStep): string {
     // A step that made no request has nothing to replay.
@@ -35,6 +35,6 @@ export function toCurl(step: RunStep): string {
 
     const command = lines.join(" \\\n");
     return step.requestPreview !== undefined && !step.requestVerbatim
-        ? `# The body was logged as a summary, not verbatim. Put the real payload in ./body first.\n${command}`
+        ? `# The log does not hold the body as it was sent. Put the real payload in ./body first.\n${command}`
         : command;
 }
